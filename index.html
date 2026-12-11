@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Зимняя Рыбалка VR — Meta Quest 3S</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #0a141f; font-family: sans-serif; color: #fff; }
+    #overlay {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      background: radial-gradient(circle at center, #183048 0%, #081018 100%);
+      padding: 24px; z-index: 10;
+    }
+    h1 { margin: 0 0 12px; font-size: 28px; color: #70d6ff; }
+    .box { max-width: 560px; background: rgba(255,255,255,0.06); padding: 18px; border-radius: 12px; line-height: 1.6; color: #d6e6f5; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="overlay">
+    <h1>Зимняя Рыбалка VR — Quest 3S</h1>
+    <div class="box">
+      Нажмите кнопку <b>ENTER VR</b> внизу экрана, чтобы выйти на лёд.<br><br>
+      <b>Боковая кнопка (Grip) на любой руке:</b> взять или положить предмет (удочку, эхолот, ледобур)<br>
+      <b>Курок (Trigger) руки с удочкой:</b> подсечь и подмотать леску<br>
+      <b>Кнопка X / A:</b> опустить мормышку ко дну<br>
+      <b>Кнопка Y:</b> поставить / убрать палатку • <b>Кнопка B:</b> сменить водоём
+    </div>
+  </div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
