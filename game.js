@@ -468,17 +468,17 @@ renderer.setAnimationLoop(() => {
 biteActive = false; tension = 0.35;
 }
 if (fishOn) {
-const pull = triggerNow ? 1.1 : reelSpeed;
-tension += (pull > 0.1 ? 0.45 : -0.32) * dt + Math.sin(t * 9) * 0.18 * dt;
-if (rodCtrl) pulse(rodCtrl, Math.min(1, tension), 60);
-lureDepth = Math.max(0, lureDepth - pull * 1.15 * dt);
-if (tension >= 1.0) { statusMsg = Сход: ${fishOn.name}!; fishOn = null; tension = 0; }
-else if (lureDepth <= 0.12) {
-if (sack.length < boxesList[boxIdx].cap) sack.push(fishOn);
-statusMsg = Пойман: ${fishOn.name} (${fishOn.weight} кг);
-caughtFish.scale.setScalar(0.85 + fishOn.weight * 0.35);
-showFishTimer = 4.0; fishOn = null; tension = 0;
-}
+  const pull = triggerNow ? 1.1 : reelSpeed;
+  tension += (pull > 0.1 ? 0.45 : -0.32) * dt + Math.sin(t * 9) * 0.18 * dt;
+  if (rodCtrl) pulse(rodCtrl, Math.min(1, tension), 60);
+  lureDepth = Math.max(0, lureDepth - pull * 1.15 * dt);
+  if (tension >= 1.0) { statusMsg = `Сход: ${fishOn.name}!`; fishOn = null; tension = 0; }
+  else if (lureDepth <= 0.12) {
+    if (sack.length < boxesList[boxIdx].cap) sack.push(fishOn);
+    statusMsg = `Пойман: ${fishOn.name} (${fishOn.weight} кг)`;
+    caughtFish.scale.setScalar(0.85 + fishOn.weight * 0.35);
+    showFishTimer = 4.0; fishOn = null; tension = 0;
+  }
 }
 blank.rotation.x = Math.PI / 2 - (fishOn ? 0.18 + tension * 0.22 : (biteActive ? 0.12 : 0));
 kivok.rotation.x = biteActive ? 0.35 + Math.sin(t * 16) * 0.15 : (fishOn ? -0.4 : 0);
@@ -487,41 +487,42 @@ else caughtFish.visible = false;
 rodTip.getWorldPosition(tipWorld);
 const posAttr = fishingLine.geometry.attributes.position;
 posAttr.setXYZ(0, tipWorld.x, tipWorld.y, tipWorld.z); posAttr.setXYZ(1, holePos.x, 0.01, holePos.z); posAttr.needsUpdate = true;
+
 // Отрисовка 4 разных дисплеев эхолотов
 const sName = sonarsList[sonarIdx];
 ctx.fillStyle = sName === 'Практик 6М' ? '#9ca3af' : '#05111a';
 ctx.fillRect(0, 0, 256, 256);
 ctx.fillStyle = sName === 'Практик 6М' ? '#111827' : '#38bdf8';
 ctx.font = 'bold 15px sans-serif';
-ctx.fillText(${sName} | ${money}₽, 8, 20);
+ctx.fillText(`${sName} | ${money}₽`, 8, 20);
 ctx.font = '13px monospace';
-ctx.fillText(${loc.name}: ${curDepth.toFixed(1)}м | Садок: ${sack.length}/${boxesList[boxIdx].cap}, 8, 38);
+ctx.fillText(`${loc.name}: ${curDepth.toFixed(1)}м | Садок: ${sack.length}/${boxesList[boxIdx].cap}`, 8, 38);
 if (sName === 'Garmin Panoptix') {
-// Секторный LiveScope вид сбоку
-ctx.strokeStyle = '#1e3a5f';
-for (let r = 40; r <= 160; r += 40) { ctx.beginPath(); ctx.arc(40, 55, r, 0, Math.PI * 0.48); ctx.stroke(); }
-const lx = 75 + Math.sin(t * 2) * 8, ly = 65 + (effectiveDepth / curDepth) * 125;
-ctx.fillStyle = '#facc15'; ctx.fillRect(lx - 6, ly - 3, 12, 6);
-if (biteActive || fishOn) {
-const fx = lx + 26 + Math.sin(t * 6) * 14, fy = ly + 6;
-ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.ellipse(fx, fy, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-}
+  // Секторный LiveScope вид сбоку
+  ctx.strokeStyle = '#1e3a5f';
+  for (let r = 40; r <= 160; r += 40) { ctx.beginPath(); ctx.arc(40, 55, r, 0, Math.PI * 0.48); ctx.stroke(); }
+  const lx = 75 + Math.sin(t * 2) * 8, ly = 65 + (effectiveDepth / curDepth) * 125;
+  ctx.fillStyle = '#facc15'; ctx.fillRect(lx - 6, ly - 3, 12, 6);
+  if (biteActive || fishOn) {
+    const fx = lx + 26 + Math.sin(t * 6) * 14, fy = ly + 6;
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.ellipse(fx, fy, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+  }
 } else {
-// Классический столбец + флешер справа (6М / 8 / 8 MAX)
-ctx.fillStyle = sName === 'Практик 6М' ? '#374151' : '#92400e';
-ctx.fillRect(8, 195, 240, 14);
-if (sName === 'Практик 8 MAX') { ctx.strokeStyle = '#334155'; ctx.beginPath(); ctx.moveTo(135, 50); ctx.lineTo(135, 195); ctx.stroke(); }
-const ly = 60 + (effectiveDepth / curDepth) * 130;
-ctx.fillStyle = sName === 'Практик 6М' ? '#000' : '#facc15';
-ctx.fillRect(25, ly, 165, 5);
-if (biteActive || fishOn) {
-ctx.fillStyle = sName === 'Практик 6М' ? '#000' : '#ef4444';
-ctx.fillRect(60, ly + 8, 95, 12);
-}
+  // Классический столбец + флешер справа (6М / 8 / 8 MAX)
+  ctx.fillStyle = sName === 'Практик 6М' ? '#374151' : '#92400e';
+  ctx.fillRect(8, 195, 240, 14);
+  if (sName === 'Практик 8 MAX') { ctx.strokeStyle = '#334155'; ctx.beginPath(); ctx.moveTo(135, 50); ctx.lineTo(135, 195); ctx.stroke(); }
+  const ly = 60 + (effectiveDepth / curDepth) * 130;
+  ctx.fillStyle = sName === 'Практик 6М' ? '#000' : '#facc15';
+  ctx.fillRect(25, ly, 165, 5);
+  if (biteActive || fishOn) {
+    ctx.fillStyle = sName === 'Практик 6М' ? '#000' : '#ef4444';
+    ctx.fillRect(60, ly + 8, 95, 12);
+  }
 }
 ctx.fillStyle = sName === 'Практик 6М' ? '#000' : '#4ade80';
 ctx.font = 'bold 13px sans-serif';
-ctx.fillText(fishOn ? ВЫВАЖИВАНИЕ: ${fishOn.name} : (biteActive ? 'ПОКЛЁВКА! ВЗМАХНИ!' : statusMsg), 8, 242);
+ctx.fillText(fishOn ? `ВЫВАЖИВАНИЕ: ${fishOn.name}` : (biteActive ? 'ПОКЛЁВКА! ВЗМАХНИ!' : statusMsg), 8, 242);
 tex.needsUpdate = true;
 renderer.render(scene, camera);
 });
