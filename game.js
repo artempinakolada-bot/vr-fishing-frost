@@ -423,7 +423,7 @@ renderer.setAnimationLoop(() => {
     } else {
       holePos.set(playerRig.position.x, 0.005, playerRig.position.z - 0.55);
       snowMound.position.copy(holePos);
-      holeMarker.position.set(holePos.x, 0.008, holePos.z);
+      waterHole.position.set(holePos.x, 0.008, holePos.z);
       statusMsg = `Новая лунка (${getDepthAt(holePos.x, holePos.z).toFixed(1)} м)`;
     }
     btnCooldown = 0.45;
