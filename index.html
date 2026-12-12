@@ -10,32 +10,53 @@
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; text-align: center;
       background: radial-gradient(circle at center, #183048 0%, #081018 100%);
-      padding: 24px; z-index: 10;
+      padding: 24px; z-index: 10; pointer-events: none;
     }
     h1 { margin: 0 0 12px; font-size: 28px; color: #70d6ff; }
-    .box { max-width: 560px; background: rgba(255,255,255,0.06); padding: 18px; border-radius: 12px; line-height: 1.6; color: #d6e6f5; }
-    #status { margin-top: 14px; font-weight: bold; color: #39ff88; }
-  </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/tree@0.170.0/build/tree.module.js",
-        "three/addons/": "https://unpkg.com/tree@0.170.0/examples/jsm/"
-      }
+    .box {
+      max-width: 560px; background: rgba(255,255,255,0.08); padding: 18px;
+      border-radius: 12px; line-height: 1.6; color: #d6e6f5; pointer-events: auto;
     }
+    #startVrBtn {
+      margin-top: 16px; padding: 14px 28px; font-size: 20px; font-weight: bold;
+      background: #22c55e; color: #052e16; border: none; border-radius: 10px; cursor: pointer;
+    }
+    #err { margin-top: 10px; color: #ff6b6b; font-size: 14px; }
+  </style>
+  <script>
+    const base = 'https://unpkg.com' + '/three@0.170.0';
+    const im = document.createElement('script');
+    im.type = 'importmap';
+    im.textContent = JSON.stringify({
+      imports: {
+        'three': base + '/build/three.module.js',
+        'three/addons/': base + '/examples/jsm/'
+      }
+    });
+    document.currentScript.after(im);
   </script>
 </head>
 <body>
   <div id="overlay">
     <h1>Зимняя Рыбалка VR — Quest 3S</h1>
     <div class="box">
-      Нажмите кнопку <b>ENTER VR</b> внизу экрана, чтобы выйти на лёд.<br><br>
       <b>Боковая кнопка (Grip):</b> взять или положить предмет<br>
       <b>Курок (Trigger):</b> подсечь и подмотать • <b>X / A:</b> опустить приманку<br>
-      <b>Y:</b> палатка • <b>B:</b> сменить водоём
-      <div id="status">Движок подключён — можно входить в VR</div>
+      <b>Y:</b> палатка • <b>B:</b> сменить водоём<br>
+      <button id="startVrBtn">ВОЙТИ НА ЛЁД (VR)</button>
+      <div id="err"></div>
     </div>
   </div>
-  <script type="module" src="./game.js"></script>
+  <script type="module">
+    const errBox = document.getElementById('err');
+    window.addEventListener('error', e => { errBox.textContent = 'Ошибка: ' + e.message; });
+    import('./game.js').catch(e => { errBox.textContent = 'Ошибка запуска: ' + e.message; });
+    document.getElementById('startVrBtn').onclick = () => {
+      const vrBtn = document.getElementById('VRButton') || document.querySelector('button:not(#startVrBtn)');
+      if (vrBtn) vrBtn.click();
+      else errBox.textContent = 'Кнопка VR ещё загружается — подождите 2 секунды и нажмите снова';
+    };
+  </script>
 </body>
 </html>
+
