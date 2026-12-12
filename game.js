@@ -408,7 +408,7 @@ renderer.setAnimationLoop(() => {
     if (btnCooldown <= 0) {
       if (gp.buttons[4]?.pressed) { lureDepth = Math.min(curDepth - 0.1, lureDepth + 0.5); btnCooldown = 0.22; }
       if (gp.buttons[5]?.pressed) {
-        if (i === 1) { locIdx = (locIdx + 1) % locations.length; rebuildEnvironment(); lureDepth = 0.5; fishOn = null; biteActive = false; playerRig.position.set(0, 0, 0); statusMsg = locations[locIdx].name; }
+                if (i === 1) { locIdx = (locIdx + 1) % locations.length; rebuildEnvironment(); lureDepth = 0.5; fishOn = null; biteActive = false; playerRig.position.set(0, 0, 0); statusMsg = locations[locIdx].name; }
         else { holePos.set(playerRig.position.x, 0.005, playerRig.position.z - 0.55); snowMound.position.copy(holePos); waterHole.position.set(holePos.x, 0.008, holePos.z); statusMsg = `Новая лунка (${getDepthAt(holePos.x, holePos.z).toFixed(1)} м)`; }
         btnCooldown = 0.45;
       }
