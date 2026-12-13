@@ -50,7 +50,7 @@
   <script type="module">
     const errBox = document.getElementById('err');
     window.addEventListener('error', e => { errBox.textContent = `Ошибка: ${e.message} (строка ${e.lineno}, файл ${e.filename})`; });
-    import('./game.js').catch(e => { errBox.textContent = 'Ошибка запуска: ' + e.message; });
+    import('./game.js').catch(e => { errBox.textContent = 'Ошибка: ' + (e.stack || e.message); });
     document.getElementById('startVrBtn').onclick = () => {
       const vrBtn = document.getElementById('VRButton') || document.querySelector('button:not(#startVrBtn)');
       if (vrBtn) vrBtn.click();
