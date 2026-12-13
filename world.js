@@ -435,7 +435,6 @@ let weatherTimer = 0;
 gameMinutes = (gameMinutes + dt * 24) % (24 * 60);
 const hh = Math.floor(gameMinutes / 60);
 const mm = Math.floor(gameMinutes % 60);
-const timeStr = ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')};
 const timeStr = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 if (weatherTimer > 240) {
 weatherTimer = 0;
