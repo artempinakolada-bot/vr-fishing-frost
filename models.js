@@ -127,170 +127,95 @@ export function createVibeMesh(colorHex = 0x38bdf8, bellyHex = 0xf97316) {
 
     return vibe;
 }
+export function createBalancerMesh(colorHex = 0x22c55e) {
+    const bal = new THREE.Group();
 
-addCabinSign(parent, text, x, y, z) {
-        const c = document.createElement('canvas');
-        c.width = 512;
-        c.height = 128;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#291506';
-        ctx.fillRect(0, 0, 512, 128);
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 8;
-        ctx.strokeRect(6, 6, 500, 116);
-        ctx.fillStyle = '#fef3c7';
-        ctx.font = 'bold 34px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(text, 256, 76);
+    const bodyGeo = new THREE.SphereGeometry(0.013, 18, 14);
+    bodyGeo.scale(0.55, 0.85, 2.4);
+    const body = new THREE.Mesh(
+        bodyGeo,
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.25, metalness: 0.6 })
+    );
+    bal.add(body);
 
-        const board = new THREE.Mesh(
-            new THREE.PlaneGeometry(2.5, 0.62),
-            new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })
-        );
-        board.position.set(x, y, z);
-        parent.add(board);
-    }
+    const tailMat = new THREE.MeshPhysicalMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.68,
+        roughness: 0.2
+    });
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.016), tailMat);
+    tail.position.set(0, 0.002, 0.034);
+    bal.add(tail);
 
-    buildLocationStand(loc) {
-        const stand = new THREE.Group();
-        stand.position.set(-2.5, 1.5, -loc.bankDist - 3.5);
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 });
+    const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.003, 0.0007, 8, 12), metalMat);
+    topLoop.rotation.y = Math.PI / 2;
+    topLoop.position.set(0, 0.012, 0);
+    bal.add(topLoop);
 
-        const postMat = new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0x5c3a21 });
-        const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 10), postMat);
-        postL.position.set(-1.1, 1.1, 0);
-        stand.add(postL);
+    const dropBead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0038, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    dropBead.position.set(0, -0.016, 0);
+    bal.add(dropBead);
 
-        const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 10), postMat);
-        postR.position.set(1.1, 1.1, 0);
-        stand.add(postR);
-
-        const board = new THREE.Mesh(
-            new THREE.BoxGeometry(2.35, 1.45, 0.1),
-            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
-        );
-        board.position.set(0, 1.45, 0);
-        stand.add(board);
-
-        LOCATIONS.forEach((item, idx) => {
-            const row = Math.floor(idx / 2);
-            const col = idx % 2;
-            const bx = col === 0 ? -0.55 : 0.55;
-            const by = 1.85 - row * 0.42;
-
-            const isActive = idx === this.currentLocIndex;
-            const btnCanvas = document.createElement('canvas');
-            btnCanvas.width = 256;
-            btnCanvas.height = 64;
-            const ctx = btnCanvas.getContext('2d');
-
-            ctx.fillStyle = isActive ? '#0284c7' : '#1e293b';
-            ctx.fillRect(0, 0, 256, 64);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 22px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(item.name, 128, 40);
-
-            const btnMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(0.98, 0.32, 0.04),
-                new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(btnCanvas) })
-            );
-            btnMesh.position.set(bx, by, 0.06);
-            btnMesh.userData = { locIndex: idx };
-            stand.add(btnMesh);
-            this.standButtons.push(btnMesh);
-        });
-
-        this.worldGroup.add(stand);
-    }
-
-    interactWorld(raycaster, handPositions = new Array()) {
-        if (raycaster) {
-            const standHits = raycaster.intersectObjects(this.standButtons, false);
-            if (standHits.at(0)) {
-                this.buildLocation(standHits.at(0).object.userData.locIndex);
-                return true;
-            }
-            const doorLeaves = this.doors.map((d) => d.leaf);
-            const doorHits = raycaster.intersectObjects(doorLeaves, false);
-            if (doorHits.at(0)) {
-                this.toggleDoor(doorHits.at(0).object.userData.doorObj);
-                return true;
-            }
-        }
-
-        const wp = new THREE.Vector3();
-        for (const btn of this.standButtons) {
-            btn.getWorldPosition(wp);
-            for (const hp of handPositions) {
-                if (hp && hp.distanceTo(wp) < 0.14) {
-                    this.buildLocation(btn.userData.locIndex);
-                    return true;
-                }
-            }
-        }
-
-        for (const doorObj of this.doors) {
-            doorObj.leaf.getWorldPosition(wp);
-            for (const hp of handPositions) {
-                if (hp && hp.distanceTo(wp) < 0.45) {
-                    this.toggleDoor(doorObj);
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    toggleDoor(doorObj) {
-        doorObj.isOpen = !doorObj.isOpen;
-        doorObj.targetAngle = doorObj.isOpen ? -Math.PI * 0.54 : 0;
-        doorObj.collider.active = !doorObj.isOpen;
-        playDoorSound(doorObj.isOpen);
-    }
-
-    resolveCollisions(playerPos, radius = 0.36) {
-        this.colliders.forEach((box) => {
-            if (!box.active) return;
-            const closestX = Math.max(box.minX, Math.min(playerPos.x, box.maxX));
-            const closestZ = Math.max(box.minZ, Math.min(playerPos.z, box.maxZ));
-            const dx = playerPos.x - closestX;
-            const dz = playerPos.z - closestZ;
-            const distSq = dx * dx + dz * dz;
-
-            if (distSq < radius * radius) {
-                const dist = Math.sqrt(distSq) || 0.001;
-                const push = radius - dist;
-                playerPos.x += (dx / dist) * push;
-                playerPos.z += (dz / dist) * push;
-            }
-        });
-    }
-
-    update(dt) {
-        this.doors.forEach((d) => {
-            d.currentAngle += (d.targetAngle - d.currentAngle) * Math.min(1, dt * 6);
-            d.pivot.rotation.y = d.currentAngle;
-        });
-
-        this.timeOfDay = (this.timeOfDay + dt * this.timeSpeed) % 24;
-        const sunAngle = ((this.timeOfDay - 6) / 24) * Math.PI * 2;
-        const sunHeight = Math.sin(sunAngle);
-
-        this.sunLight.position.set(Math.cos(sunAngle) * 50, Math.max(4, sunHeight * 55), -30);
-        const dayFactor = Math.max(0.15, Math.min(1, sunHeight + 0.35));
-        this.sunLight.intensity = dayFactor * 1.35;
-        this.hemiLight.intensity = 0.35 + dayFactor * 0.65;
-
-        this.scene.background = new THREE.Color().setHSL(0.58, 0.45, 0.12 + dayFactor * 0.62);
-    }
-
-    getTimeString() {
-        const hrs = Math.floor(this.timeOfDay);
-        const mins = Math.floor((this.timeOfDay - hrs) * 60);
-        return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
-    }
+    return bal;
 }
 
-export function createWorld(scene, onLocationChange) {
-    return new GameWorld(scene, onLocationChange);
+export function createIceAugerMesh() {
+    const auger = new THREE.Group();
+
+    const shaftMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.5 });
+    const spiralMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.45, metalness: 0.45 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.15 });
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.35, 14), shaftMat);
+    shaft.position.y = 0.68;
+    auger.add(shaft);
+
+    const spiralPoints = new Array();
+    const turns = 4.5;
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const angle = t * turns * Math.PI * 2;
+        const r = 0.062;
+        spiralPoints.push(new THREE.Vector3(Math.cos(angle) * r, 0.08 + t * 0.58, Math.sin(angle) * r));
+    }
+    const spiralCurve = new THREE.CatmullRomCurve3(spiralPoints);
+    const spiralGeo = new THREE.TubeGeometry(spiralCurve, 64, 0.012, 8, false);
+    auger.add(new THREE.Mesh(spiralGeo, spiralMat));
+
+    new Array(-1, 1).forEach((side) => {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.006, 0.028), bladeMat);
+        blade.position.set(side * 0.036, 0.015, side * 0.012);
+        blade.rotation.z = side * -0.22;
+        auger.add(blade);
+    });
+
+    const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 12), gripMat);
+    lock.position.y = 0.82;
+    auger.add(lock);
+
+    const upperBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.024), shaftMat);
+    upperBar.position.set(0.11, 1.34, 0);
+    auger.add(upperBar);
+
+    const handleTop = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 14), gripMat);
+    handleTop.position.set(0.22, 1.42, 0);
+    auger.add(handleTop);
+
+    const handleMid = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 14), gripMat);
+    handleMid.position.set(-0.12, 1.12, 0);
+    auger.add(handleMid);
+
+    const midArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.024, 0.024), shaftMat);
+    midArm.position.set(-0.06, 1.12, 0);
+    auger.add(midArm);
+
+    return auger;
 }
+
