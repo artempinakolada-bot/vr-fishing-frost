@@ -1,3 +1,4 @@
+import { createIceRodMesh, createVibeMesh, createBalancerMesh, createIceAugerMesh } from './models.js';
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import {
