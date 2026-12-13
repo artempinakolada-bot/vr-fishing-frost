@@ -20,21 +20,15 @@ export class SonarDevice {
         this.texture.magFilter = THREE.LinearFilter;
 
         this.mesh = this.buildMesh();
-        this.renderScreen({ depth: 4.5, fishList: new Array(), lureY: 3.2 });
+        this.group = this.mesh;
+        this.scene.add(this.mesh);
     }
 
     buildMesh() {
         const root = new THREE.Group();
 
-        const bodyMat = new THREE.MeshStandardMaterial({
-            color: 0xea580c,
-            roughness: 0.45,
-            metalness: 0.15
-        });
-        const bezelMat = new THREE.MeshStandardMaterial({
-            color: 0x111827,
-            roughness: 0.6
-        });
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.15 });
+        const bezelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
 
         const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, 0.032), bodyMat);
         root.add(caseMesh);
@@ -43,14 +37,15 @@ export class SonarDevice {
         bezel.position.set(0, 0.018, 0.016);
         root.add(bezel);
 
-        const screenMat = new THREE.MeshBasicMaterial({ map: this.texture });
-        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.086, 0.106), screenMat);
+        const screen = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.086, 0.106),
+            new THREE.MeshBasicMaterial({ map: this.texture })
+        );
         screen.position.set(0, 0.018, 0.0195);
         root.add(screen);
 
         this.addPhysicalButton(root, {
             id: 'power',
-            label: 'PWR',
             x: -0.026,
             y: -0.058,
             color: 0xdc2626,
@@ -59,7 +54,6 @@ export class SonarDevice {
 
         this.addPhysicalButton(root, {
             id: 'mode',
-            label: 'MODE',
             x: 0.026,
             y: -0.058,
             color: 0x2563eb,
@@ -77,10 +71,7 @@ export class SonarDevice {
             emissiveIntensity: 0.2
         });
 
-        const btnMesh = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.014, 0.015, 0.008, 16),
-            btnMat
-        );
+        const btnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.008, 16), btnMat);
         btnMesh.rotation.x = Math.PI / 2;
         btnMesh.position.set(cfg.x, cfg.y, 0.018);
 
@@ -120,12 +111,12 @@ export class SonarDevice {
         }
     }
 
-    checkTouchInteraction(fingerWorldPositions) {
+    checkTouchInteraction(fingerWorldPositions = new Array()) {
         const btnWorldPos = new THREE.Vector3();
         this.buttons.forEach((btn) => {
             btn.getWorldPosition(btnWorldPos);
             fingerWorldPositions.forEach((fingerPos) => {
-                if (fingerPos && fingerPos.distanceTo(btnWorldPos) < 0.025) {
+                if (fingerPos && fingerPos.distanceTo(btnWorldPos) < 0.028) {
                     this.triggerButton(btn);
                 }
             });
@@ -133,6 +124,7 @@ export class SonarDevice {
     }
 
     raycastButtons(raycaster) {
+        if (!raycaster) return false;
         const hits = raycaster.intersectObjects(this.buttons, false);
         const firstHit = hits.at(0);
         if (firstHit) {
@@ -141,8 +133,7 @@ export class SonarDevice {
         }
         return false;
     }
-
-    renderScreen(data = {}) {
+        renderScreen(params = {}) {
         if (!this.isOn) return;
         const ctx = this.ctx;
         const w = 512;
@@ -153,21 +144,21 @@ export class SonarDevice {
         ctx.fillRect(0, 0, w, h);
 
         ctx.fillStyle = '#0ea5e9';
-        ctx.fillRect(0, 0, w, 56);
+        ctx.fillRect(0, 0, w, 58);
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 28px sans-serif';
+        ctx.font = 'bold 26px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('ПРАКТИК 8 • ' + modeName, 16, 38);
+        ctx.fillText((params.modelName || 'ПРАКТИК 8') + ' • ' + modeName, 14, 38);
 
-        const depth = data.depth || 4.5;
+        const depth = params.curDepth || 4.5;
         ctx.textAlign = 'right';
-        ctx.fillText(depth.toFixed(1) + ' м', w - 16, 38);
+        ctx.fillText(depth.toFixed(1) + ' м', w - 14, 38);
 
         ctx.strokeStyle = '#1e3a5f';
         ctx.lineWidth = 2;
         for (let i = 1; i <= 4; i++) {
-            const y = 56 + ((h - 90) * i) / 4;
+            const y = 58 + ((h - 96) * i) / 4;
             ctx.beginPath();
             ctx.moveTo(0, y);
             ctx.lineTo(w, y);
@@ -175,30 +166,38 @@ export class SonarDevice {
         }
 
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(0, h - 34, w, 34);
+        ctx.fillRect(0, h - 38, w, 38);
 
-        const lureRatio = Math.min(1, Math.max(0, (data.lureY || 2.5) / depth));
-        const lurePixelY = 66 + lureRatio * (h - 110);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(w * 0.45, lurePixelY, 52, 6);
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(params.locName || 'Водоём', 14, h - 12);
 
-        if (data.fishList) {
-            data.fishList.forEach((fish, idx) => {
-                const fRatio = Math.min(1, Math.max(0, fish.depth / depth));
-                const fy = 66 + fRatio * (h - 110);
-                const fx = 90 + ((idx * 110) % 320);
+        if (params.lureInWater) {
+            const lureRatio = Math.min(1, Math.max(0, (params.effectiveDepth || 2.0) / depth));
+            const lurePixelY = 68 + lureRatio * (h - 115);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(w * 0.44, lurePixelY, 56, 7);
+        }
 
-                ctx.fillStyle = modeName === 'ЭХОВИЗОР' ? '#22c55e' : '#ef4444';
-                ctx.beginPath();
-                ctx.arc(fx, fy, modeName === 'ЗУМ' ? 14 : 10, 0, Math.PI * 2);
-                ctx.fill();
-            });
+        if (params.fishApproaching || params.biteActive || params.fishOn) {
+            const fDepth = params.fishApproaching ? params.fishApproaching.depth : (params.effectiveDepth || depth * 0.6);
+            const fRatio = Math.min(1, Math.max(0, fDepth / depth));
+            const fy = 68 + fRatio * (h - 115);
+            const t = params.t || 0;
+            const fx = w * 0.5 + Math.sin(t * 2.5) * 90;
+
+            ctx.fillStyle = params.biteActive || params.fishOn ? '#ef4444' : (modeName === 'ЭХОВИЗОР' ? '#22c55e' : '#38bdf8');
+            ctx.beginPath();
+            ctx.arc(fx, fy, modeName === 'ЗУМ' ? 16 : 12, 0, Math.PI * 2);
+            ctx.fill();
         }
 
         this.texture.needsUpdate = true;
     }
 
-    update(dt, data = {}) {
+    update(params = {}) {
+        const dt = params.dt || 0.016;
         this.buttons.forEach((btn) => {
             if (btn.userData.pressDepth > 0) {
                 btn.userData.pressDepth = Math.max(0, btn.userData.pressDepth - dt * 5);
@@ -206,11 +205,37 @@ export class SonarDevice {
             btn.position.z = btn.userData.baseZ - btn.userData.pressDepth * 0.0035;
         });
 
-        this.renderScreen(data);
+        this.renderScreen(params);
     }
 }
 
-export function createSonar(scene) {
+export function createDetailedSonar(scene) {
     return new SonarDevice(scene);
+}
+
+export function createPhysicsItem(mesh, opts = {}) {
+    mesh.userData.physics = {
+        halfHeight: opts.halfHeight || 0.1,
+        mass: opts.mass || 1.0,
+        vel: new THREE.Vector3()
+    };
+    return mesh;
+}
+
+export function stepItemPhysics(mesh, dt, onHit) {
+    const p = mesh.userData.physics;
+    if (!p) return;
+    if (mesh.position.y > p.halfHeight + 0.002) {
+        p.vel.y -= 9.8 * dt;
+        mesh.position.addScaledVector(p.vel, dt);
+        if (mesh.position.y <= p.halfHeight) {
+            const impact = Math.abs(p.vel.y);
+            mesh.position.y = p.halfHeight;
+            p.vel.set(0, 0, 0);
+            if (impact > 0.6 && onHit) {
+                onHit(impact);
+            }
+        }
+    }
 }
 
