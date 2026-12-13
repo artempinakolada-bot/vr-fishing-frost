@@ -1,23 +1,29 @@
 import * as THREE from 'three';
 
 export const LOCATIONS = new Array(
-    { id: 'toshnya', name: 'Река Тошня', maxDepth: 4.5, iceColor: 0xdbeafe, shoreShape: 'river', bankDist: 18, cliffHeight: 4 },
-    { id: 'katromskoe', name: 'Катромское оз.', maxDepth: 6.0, iceColor: 0xe0f2fe, shoreShape: 'oval', bankDist: 28, cliffHeight: 6 },
-    { id: 'nikolo', name: 'Николо-Катромское', maxDepth: 7.5, iceColor: 0xdbeafe, shoreShape: 'bay', bankDist: 34, cliffHeight: 8 },
-    { id: 'beloe', name: 'Белое озеро', maxDepth: 11.0, iceColor: 0xf0f9ff, shoreShape: 'wide', bankDist: 50, cliffHeight: 7 },
-    { id: 'ladoga', name: 'Ладожский плёс', maxDepth: 16.0, iceColor: 0xe0f2fe, shoreShape: 'open', bankDist: 66, cliffHeight: 16 },
-    { id: 'rybinka', name: 'Рыбинское вдхр.', maxDepth: 14.0, iceColor: 0xdbeafe, shoreShape: 'strait', bankDist: 58, cliffHeight: 12 }
+    { id: 'toshnya', name: 'Река Тошня', maxDepth: 4.5, iceColor: 0xdbeafe, shoreShape: 'river', bankDist: 18, cliffHeight: 4, spinFish: new Array('Окунь', 'Щука', 'Судак'), mormFish: new Array('Плотва', 'Окунь', 'Ерш', 'Лещ') },
+    { id: 'katromskoe', name: 'Катромское оз.', maxDepth: 6.0, iceColor: 0xe0f2fe, shoreShape: 'oval', bankDist: 28, cliffHeight: 6, spinFish: new Array('Окунь', 'Щука', 'Налим'), mormFish: new Array('Плотва', 'Подлещик', 'Окунь', 'Карась') },
+    { id: 'nikolo', name: 'Николо-Катромское', maxDepth: 7.5, iceColor: 0xdbeafe, shoreShape: 'bay', bankDist: 34, cliffHeight: 8, spinFish: new Array('Щука', 'Судак', 'Окунь'), mormFish: new Array('Лещ', 'Плотва', 'Густера', 'Ерш') },
+    { id: 'beloe', name: 'Белое озеро', maxDepth: 11.0, iceColor: 0xf0f9ff, shoreShape: 'wide', bankDist: 50, cliffHeight: 7, spinFish: new Array('Судак', 'Щука', 'Берш', 'Налим'), mormFish: new Array('Синец', 'Лещ', 'Плотва', 'Окунь') },
+    { id: 'ladoga', name: 'Ладожский плёс', maxDepth: 16.0, iceColor: 0xe0f2fe, shoreShape: 'open', bankDist: 66, cliffHeight: 16, spinFish: new Array('Судак', 'Щука', 'Окунь', 'Палия'), mormFish: new Array('Сиг', 'Корюшка', 'Плотва', 'Окунь') },
+    { id: 'rybinka', name: 'Рыбинское вдхр.', maxDepth: 14.0, iceColor: 0xdbeafe, shoreShape: 'strait', bankDist: 58, cliffHeight: 12, spinFish: new Array('Судак', 'Берш', 'Щука', 'Налим'), mormFish: new Array('Лещ', 'Плотва', 'Синец', 'Окунь') }
 );
+
+export function getDepthAt(locIdx, x = 0, z = 0) {
+    const loc = LOCATIONS.at(locIdx) || LOCATIONS.at(0);
+    const distFromShore = Math.max(2, z + loc.bankDist);
+    const ratio = Math.min(1, distFromShore / (loc.bankDist * 1.35));
+    const holeVar = Math.sin(x * 0.15) * 0.4 + Math.cos(z * 0.15) * 0.4;
+    return Math.max(1.4, loc.maxDepth * ratio + holeVar);
+}
 
 function createWoodTextures() {
     const c = document.createElement('canvas');
     c.width = 1024;
     c.height = 1024;
     const ctx = c.getContext('2d');
-
     ctx.fillStyle = '#7c4a21';
     ctx.fillRect(0, 0, 1024, 1024);
-
     for (let i = 0; i < 4500; i++) {
         const y = Math.random() * 1024;
         const x = Math.random() * 1024;
@@ -29,7 +35,6 @@ function createWoodTextures() {
         ctx.lineTo(x + len, y + (Math.random() - 0.5) * 4);
         ctx.stroke();
     }
-
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -42,17 +47,14 @@ function createSnowTexture() {
     c.width = 1024;
     c.height = 1024;
     const ctx = c.getContext('2d');
-
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, 1024, 1024);
-
     for (let i = 0; i < 18000; i++) {
         const x = Math.random() * 1024;
         const y = Math.random() * 1024;
         ctx.fillStyle = Math.random() > 0.4 ? '#ffffff' : '#cbd5e1';
         ctx.fillRect(x, y, 2, 2);
     }
-
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -93,7 +95,11 @@ export class GameWorld {
 
         this.colliders = new Array();
         this.doors = new Array();
+        this.buildings = new Array();
         this.standButtons = new Array();
+        this.fishSchools = new Array();
+        this.snags = new Array();
+        this.buran = null;
 
         this.timeOfDay = 9.0;
         this.timeSpeed = 1 / 120;
@@ -116,24 +122,43 @@ export class GameWorld {
         this.worldGroup.clear();
         this.colliders = new Array();
         this.doors = new Array();
+        this.buildings = new Array();
         this.standButtons = new Array();
+        this.fishSchools = new Array();
+        this.snags = new Array();
 
         const loc = LOCATIONS.at(index);
         this.buildTerrainAndIce(loc);
         this.buildVillageBuildings(loc);
+        this.buildBuran(loc);
         this.buildLocationStand(loc);
+        this.spawnFishSchools(loc);
 
         if (this.onLocationChange) {
             this.onLocationChange(loc);
         }
     }
 
+    spawnFishSchools(loc) {
+        for (let i = 0; i < 8; i++) {
+            this.fishSchools.push({
+                x: (Math.random() - 0.5) * 32,
+                z: -loc.bankDist + 8 + Math.random() * 35,
+                depth: 1.5 + Math.random() * (loc.maxDepth - 1.8),
+                feedTimer: 0
+            });
+        }
+        for (let j = 0; j < 5; j++) {
+            this.snags.push({
+                x: (Math.random() - 0.5) * 36,
+                z: -loc.bankDist + 10 + Math.random() * 35,
+                radius: 0.45
+            });
+        }
+    }
+
     buildTerrainAndIce(loc) {
-        const iceMat = new THREE.MeshStandardMaterial({
-            color: loc.iceColor,
-            roughness: 0.35,
-            metalness: 0.12
-        });
+        const iceMat = new THREE.MeshStandardMaterial({ color: loc.iceColor, roughness: 0.35, metalness: 0.12 });
         const ice = new THREE.Mesh(new THREE.CircleGeometry(150, 72), iceMat);
         ice.rotation.x = -Math.PI / 2;
         this.worldGroup.add(ice);
@@ -176,11 +201,7 @@ export class GameWorld {
         }
 
         terrainGeo.computeVertexNormals();
-        const snowMat = new THREE.MeshStandardMaterial({
-            map: this.snowTex,
-            roughness: 0.92,
-            metalness: 0.02
-        });
+        const snowMat = new THREE.MeshStandardMaterial({ map: this.snowTex, roughness: 0.92, metalness: 0.02 });
         this.worldGroup.add(new THREE.Mesh(terrainGeo, snowMat));
 
         const bz = -loc.bankDist;
@@ -214,21 +235,54 @@ export class GameWorld {
         this.worldGroup.add(tree);
     }
 
+    buildBuran(loc) {
+        const group = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.3 });
+        const blackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.52, 1.55), bodyMat);
+        hood.position.set(0, 0.42, 0);
+        group.add(hood);
+
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.28, 0.85), blackMat);
+        seat.position.set(0, 0.72, 0.35);
+        group.add(seat);
+
+        const steerPivot = new THREE.Group();
+        steerPivot.position.set(0, 0.85, -0.25);
+        const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.04), blackMat);
+        steerPivot.add(handleBar);
+        group.add(steerPivot);
+
+        const ski = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 1.1), blackMat);
+        ski.position.set(0, 0.05, -0.85);
+        group.add(ski);
+
+        group.position.set(4.5, 0.05, -loc.bankDist + 2.5);
+        this.worldGroup.add(group);
+        this.buran = { group, steerPivot };
+    }
+
     buildVillageBuildings(loc) {
         const baseZ = -loc.bankDist - 10.5;
 
         this.buildLogCabin({
-            x: -7.5, y: 1.5, z: baseZ, w: 5.6, d: 4.8, h: 2.8,
-            tint: 0xd97706, roofColor: 0x334155, title: 'СНАСТИ И НАЖИВКИ', style: 'shop'
+            x: -8.2, y: 1.5, z: baseZ, w: 5.6, d: 4.8, h: 2.8,
+            tint: 0xd97706, roofColor: 0x334155, title: 'СНАСТИ И ЭХОЛОТЫ', style: 'tackle'
         });
 
         this.buildLogCabin({
-            x: 0.2, y: 1.5, z: baseZ - 2.2, w: 4.8, d: 4.4, h: 3.1,
-            tint: 0xb45309, roofColor: 0x7f1d1d, title: 'БАЗА РЫБОЛОВА', style: 'base'
+            x: -2.0, y: 1.5, z: baseZ - 1.5, w: 4.8, d: 4.4, h: 2.9,
+            tint: 0xb45309, roofColor: 0x7f1d1d, title: 'РЫБНЫЙ РЫНОК', style: 'market'
         });
 
         this.buildLogCabin({
-            x: 8.0, y: 1.5, z: baseZ, w: 6.4, d: 5.2, h: 2.9,
+            x: 4.2, y: 1.5, z: baseZ - 1.5, w: 4.8, d: 4.4, h: 2.9,
+            tint: 0xa16207, roofColor: 0x1e3a8a, title: 'ПРОКАТ БУРАНА', style: 'rental'
+        });
+
+        this.buildLogCabin({
+            x: 10.5, y: 1.5, z: baseZ, w: 6.2, d: 5.2, h: 2.9,
             tint: 0x92400e, roofColor: 0x1e293b, title: 'КАФЕ «У ЛУНКИ»', style: 'cafe'
         });
     }
@@ -322,6 +376,7 @@ export class GameWorld {
 
         this.worldGroup.add(cabin);
     }
+
     addInteractiveDoor(cabin, cfg, doorW, doorH) {
         const doorPivot = new THREE.Group();
         doorPivot.position.set(-doorW / 2, 0.32, cfg.d / 2);
@@ -374,13 +429,30 @@ export class GameWorld {
         this.colliders.push({ minX: cfg.x - cfg.w / 2, maxX: cfg.x - cfg.w / 2 + sideW, minZ: cfg.z + cfg.d / 2 - t, maxZ: cfg.z + cfg.d / 2 + t, active: true });
         this.colliders.push({ minX: cfg.x + cfg.w / 2 - sideW, maxX: cfg.x + cfg.w / 2, minZ: cfg.z + cfg.d / 2 - t, maxZ: cfg.z + cfg.d / 2 + t, active: true });
 
-        if (cfg.style === 'shop') {
-            const counter = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.65, 0.95, 0.65), woodMat);
-            counter.position.set(0, 0.8, -cfg.d / 2 + 1.15);
-            cabin.add(counter);
+        const counterZ = -cfg.d / 2 + 1.15;
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.62, 0.95, 0.65), woodMat);
+        counter.position.set(0, 0.8, counterZ);
+        cabin.add(counter);
 
-            const showcase = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.6, 0.35, 0.55), glassMat);
-            showcase.position.set(0, 1.42, -cfg.d / 2 + 1.15);
+        this.colliders.push({
+            minX: cfg.x - cfg.w * 0.31,
+            maxX: cfg.x + cfg.w * 0.31,
+            minZ: cfg.z + counterZ - 0.35,
+            maxZ: cfg.z + counterZ + 0.35,
+            active: true
+        });
+
+        const counterWorld = new THREE.Vector3(cfg.x, cfg.y + 1.1, cfg.z + counterZ + 0.45);
+        const buildingMarker = new THREE.Object3D();
+        buildingMarker.userData = {
+            type: cfg.style,
+            counterWorld: counterWorld
+        };
+        this.buildings.push(buildingMarker);
+
+        if (cfg.style === 'tackle') {
+            const showcase = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.58, 0.35, 0.55), glassMat);
+            showcase.position.set(0, 1.42, counterZ);
             cabin.add(showcase);
 
             for (let i = 0; i < 6; i++) {
@@ -388,25 +460,19 @@ export class GameWorld {
                     new THREE.BoxGeometry(0.14, 0.04, 0.04),
                     new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xfacc15 : 0x38bdf8, metalness: 0.7 })
                 );
-                lure.position.set(-1.1 + i * 0.42, 1.32, -cfg.d / 2 + 1.15);
+                lure.position.set(-1.1 + i * 0.42, 1.32, counterZ);
                 cabin.add(lure);
             }
 
             const rodRack = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, cfg.d * 0.55), woodMat);
             rodRack.position.set(-cfg.w / 2 + 0.35, 1.2, -0.2);
             cabin.add(rodRack);
-
-            this.colliders.push({ minX: cfg.x - cfg.w * 0.32, maxX: cfg.x + cfg.w * 0.32, minZ: cfg.z - cfg.d / 2 + 0.75, maxZ: cfg.z - cfg.d / 2 + 1.5, active: true });
         } else if (cfg.style === 'cafe') {
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.55, 1.05, 0.7), woodMat);
-            bar.position.set(-0.8, 0.85, -cfg.d / 2 + 1.1);
-            cabin.add(bar);
-
             const samovar = new THREE.Mesh(
                 new THREE.CylinderGeometry(0.16, 0.22, 0.55, 14),
                 new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.15 })
             );
-            samovar.position.set(-0.3, 1.62, -cfg.d / 2 + 1.1);
+            samovar.position.set(-0.4, 1.55, counterZ);
             cabin.add(samovar);
 
             const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 1.0, 14), ironMat);
@@ -419,18 +485,10 @@ export class GameWorld {
             );
             fireGlow.position.set(cfg.w / 2 - 0.8, 0.75, -cfg.d / 2 + 1.25);
             cabin.add(fireGlow);
-
-            const table = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.8), woodMat);
-            table.position.set(1.1, 1.02, 0.3);
-            cabin.add(table);
-
-            this.colliders.push({ minX: cfg.x - 2.4, maxX: cfg.x + 0.8, minZ: cfg.z - cfg.d / 2 + 0.7, maxZ: cfg.z - cfg.d / 2 + 1.5, active: true });
-        } else {
-            const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 0.85), woodMat);
-            desk.position.set(0, 0.75, -cfg.d / 2 + 1.2);
-            cabin.add(desk);
-
-            this.colliders.push({ minX: cfg.x - 0.9, maxX: cfg.x + 0.9, minZ: cfg.z - cfg.d / 2 + 0.75, maxZ: cfg.z - cfg.d / 2 + 1.65, active: true });
+        } else if (cfg.style === 'market') {
+            const scales = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.35), ironMat);
+            scales.position.set(0.3, 1.4, counterZ);
+            cabin.add(scales);
         }
     }
 
@@ -572,11 +630,22 @@ export class GameWorld {
         });
     }
 
-    update(dt) {
+    update(dt, playerPos, rigPos, groundbaitPoint) {
         this.doors.forEach((d) => {
             d.currentAngle += (d.targetAngle - d.currentAngle) * Math.min(1, dt * 6);
             d.pivot.rotation.y = d.currentAngle;
         });
+
+        if (rigPos) {
+            this.resolveCollisions(rigPos, 0.36);
+            const loc = LOCATIONS.at(this.currentLocIndex);
+            const bankEdge = -loc.bankDist;
+            if (rigPos.z < bankEdge - 1.5) {
+                rigPos.y = Math.min(1.5, (bankEdge - rigPos.z) * 0.32);
+            } else {
+                rigPos.y = 0;
+            }
+        }
 
         this.timeOfDay = (this.timeOfDay + dt * this.timeSpeed) % 24;
         const sunAngle = ((this.timeOfDay - 6) / 24) * Math.PI * 2;
@@ -586,8 +655,20 @@ export class GameWorld {
         const dayFactor = Math.max(0.15, Math.min(1, sunHeight + 0.35));
         this.sunLight.intensity = dayFactor * 1.35;
         this.hemiLight.intensity = 0.35 + dayFactor * 0.65;
-
         this.scene.background = new THREE.Color().setHSL(0.58, 0.45, 0.12 + dayFactor * 0.62);
+
+        const isMiddaySlump = this.timeOfDay >= 12.5 && this.timeOfDay <= 15.5;
+        return {
+            timeStr: this.getTimeString(),
+            isMiddaySlump,
+            fishSchools: this.fishSchools,
+            snags: this.snags,
+            weather: {
+                name: 'ЯСНО • -12°C',
+                wind: 1.8,
+                biteMult: isMiddaySlump ? 0.65 : 1.15
+            }
+        };
     }
 
     getTimeString() {
@@ -600,5 +681,7 @@ export class GameWorld {
 export function createWorld(scene, onLocationChange) {
     return new GameWorld(scene, onLocationChange);
 }
+
+
 
 
