@@ -1,346 +1,216 @@
 import * as THREE from 'three';
 
-export function createPhysicsItem(mesh, { halfHeight = 0.05, mass = 1.0, bounciness = 0.15, friction = 7.5 } = {}) {
-  mesh.userData.phys = {
-    vel: new THREE.Vector3(),
-    halfHeight,
-    mass,
-    bounciness,
-    friction,
-    grounded: true
-  };
-  return mesh;
-}
+export class SonarDevice {
+    constructor(scene) {
+        this.scene = scene;
+        this.isOn = true;
+        this.modes = new Array('ПРО', 'ЗУМ', 'ЭХОВИЗОР');
+        this.modeIndex = 0;
 
-export function stepItemPhysics(mesh, dt, onImpact) {
-  const p = mesh.userData?.phys;
-  if (!p || mesh.userData.held) return;
+        this.buttons = new Array();
+        this.lastPressTime = 0;
 
-  p.vel.y -= 9.81 * dt;
-  mesh.position.addScaledVector(p.vel, dt);
+        this.canvas = document.createElement('canvas');
+        this.canvas.width = 512;
+        this.canvas.height = 512;
+        this.ctx = this.canvas.getContext('2d');
 
-  if (mesh.position.y <= p.halfHeight) {
-    if (!p.grounded && p.vel.y < -1.1 && onImpact) onImpact(Math.min(1, Math.abs(p.vel.y) / 5));
-    mesh.position.y = p.halfHeight;
-    if (Math.abs(p.vel.y) > 0.45) {
-      p.vel.y = -p.vel.y * p.bounciness;
-    } else {
-      p.vel.y = 0;
-      p.grounded = true;
-    }
-    const damp = Math.max(0, 1 - p.friction * dt);
-    p.vel.x *= damp;
-    p.vel.z *= damp;
-  } else {
-    p.grounded = false;
-  }
-}
+        this.texture = new THREE.CanvasTexture(this.canvas);
+        this.texture.minFilter = THREE.LinearFilter;
+        this.texture.magFilter = THREE.LinearFilter;
 
-function buildPraktikTransducer() {
-  const sensor = new THREE.Group();
-  const rubberMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.25 });
-  const bumperMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
-
-  const tailCone = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.042, 14), rubberMat);
-  tailCone.position.y = 0.038;
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.055, 16), rubberMat);
-  tube.position.y = -0.008;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.022, 16), steelMat);
-  cap.position.y = -0.044;
-  const bumper = new THREE.Mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.018, 16), bumperMat);
-  bumper.position.y = -0.048;
-
-  sensor.add(tailCone, tube, cap, bumper);
-  return sensor;
-}
-
-export function createDetailedSonar(scene) {
-  const group = new THREE.Group();
-
-  const uniboxMesh = new THREE.Group();
-  const evaMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
-  const uniboxFrame = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.044, 0.25), evaMat);
-  const slotPocket = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.046, 0.16), new THREE.MeshStandardMaterial({ color: 0x090d16 }));
-  slotPocket.position.set(-0.072, 0.002, 0.01);
-  uniboxMesh.add(uniboxFrame, slotPocket);
-  uniboxMesh.visible = false;
-  group.add(uniboxMesh);
-
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
-  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.036, 0.22), bodyMat);
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.039, 0.195), bezelMat);
-  group.add(body, bezel);
-
-  const labelCanvas = document.createElement('canvas');
-  labelCanvas.width = 256; labelCanvas.height = 64;
-  const lCtx = labelCanvas.getContext('2d');
-  const labelTex = new THREE.CanvasTexture(labelCanvas);
-  const brandPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.028), new THREE.MeshBasicMaterial({ map: labelTex }));
-  brandPlate.rotation.x = -Math.PI / 2;
-  brandPlate.position.set(0, 0.0205, -0.082);
-  group.add(brandPlate);
-
-  const btnMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.8 });
-  [-0.03, 0, 0.03].forEach(bx => {
-    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 10), btnMat);
-    btn.position.set(bx, 0.021, 0.082);
-    group.add(btn);
-  });
-
-  const screenCanvas = document.createElement('canvas');
-  screenCanvas.width = 256; screenCanvas.height = 256;
-  const ctx = screenCanvas.getContext('2d');
-  const screenTex = new THREE.CanvasTexture(screenCanvas);
-  const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.114, 0.142), new THREE.MeshBasicMaterial({ map: screenTex }));
-  screenMesh.rotation.x = -Math.PI / 2;
-  screenMesh.position.set(0, 0.0205, -0.002);
-  group.add(screenMesh);
-
-  const sensor = buildPraktikTransducer();
-  sensor.position.set(0, 0.02, -0.55);
-  scene.add(sensor);
-
-  const holderFloat = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.028, 14), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
-  holderFloat.visible = false;
-  scene.add(holderFloat);
-
-  const cableGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
-  const cableLine = new THREE.Line(cableGeo, new THREE.LineBasicMaterial({ color: 0xf97316 }));
-  scene.add(cableLine);
-
-  const sensorVel = new THREE.Vector3();
-  let sensorInWater = true;
-
-  const history = Array.from({ length: 64 }, () => ({ depth: 3.0, lure: 1.5, fishY: null, fishSize: 0 }));
-  let histTimer = 0, lastBrand = '';
-
-  function updateBranding(modelName) {
-    if (lastBrand === modelName) return;
-    lastBrand = modelName;
-    if (modelName === 'Практик 6М') {
-      bodyMat.color.setHex(0xf97316); group.scale.set(1, 1, 1);
-    } else if (modelName === 'Практик 8') {
-      bodyMat.color.setHex(0xea580c); group.scale.set(1.05, 1.05, 1.05);
-    } else if (modelName === 'Практик 8 MAX') {
-      bodyMat.color.setHex(0xd97706); group.scale.set(1.22, 1.1, 1.25);
-    } else {
-      bodyMat.color.setHex(0x1e293b); group.scale.set(1.55, 1.2, 1.35);
+        this.mesh = this.buildMesh();
+        this.renderScreen({ depth: 4.5, fishList: new Array(), lureY: 3.2 });
     }
 
-    lCtx.fillStyle = modelName.includes('Garmin') ? '#0f172a' : '#ea580c';
-    lCtx.fillRect(0, 0, 256, 64);
-    lCtx.fillStyle = '#ffffff';
-    lCtx.font = 'bold 28px sans-serif';
-    lCtx.textAlign = 'center';
-    lCtx.fillText(modelName.toUpperCase(), 128, 42);
-    labelTex.needsUpdate = true;
-  }
+    buildMesh() {
+        const root = new THREE.Group();
 
-  function update({
-    dt, t, modelName, holePos, holeRadius = 0.09,
-    hasUnibox = false, hasHolder = false, onIceHitSound,
-    curDepth, effectiveDepth, lureInWater, fishApproaching, biteActive, fishOn, locName, sackWeight, boxCapKg
-  }) {
-    updateBranding(modelName);
-    const isGarmin = modelName.includes('Garmin');
-    uniboxMesh.visible = hasUnibox && !isGarmin;
-    holderFloat.visible = hasHolder && !isGarmin && sensorInWater;
-
-    const sonarWorld = new THREE.Vector3();
-    group.getWorldPosition(sonarWorld);
-
-    if (!isGarmin) {
-      const isHeld = !!group.userData.held;
-      const distToHole2D = Math.hypot(sensor.position.x - holePos.x, sensor.position.z - holePos.z);
-
-      if (isHeld && hasUnibox) {
-        const slotWorld = new THREE.Vector3(-0.072, 0.01, 0.01);
-        group.localToWorld(slotWorld);
-        sensor.position.copy(slotWorld);
-        sensor.rotation.set(Math.PI / 2, 0, 0);
-        sensorVel.set(0, 0, 0);
-        sensorInWater = false;
-      } else {
-        const cableLen = 1.15;
-        sensorVel.y -= 9.81 * dt;
-        sensor.position.addScaledVector(sensorVel, dt);
-
-        const offset = new THREE.Vector3().subVectors(sensor.position, sonarWorld);
-        if (offset.length() > cableLen) {
-          offset.normalize().multiplyScalar(cableLen);
-          const nextPos = sonarWorld.clone().add(offset);
-          sensorVel.addScaledVector(new THREE.Vector3().subVectors(nextPos, sensor.position), 18 * dt);
-          sensor.position.copy(nextPos);
-        }
-
-        if (distToHole2D <= holeRadius && sensor.position.y <= 0.03) {
-          sensorInWater = true;
-          sensor.position.x += (holePos.x - sensor.position.x) * Math.min(1, 10 * dt);
-          sensor.position.z += (holePos.z - sensor.position.z) * Math.min(1, 10 * dt);
-          sensor.position.y = hasHolder ? 0.005 : -0.02;
-          sensorVel.set(0, 0, 0);
-          sensor.rotation.set(0, 0, 0);
-          holderFloat.position.set(sensor.position.x, 0.015, sensor.position.z);
-        } else {
-          sensorInWater = false;
-          if (sensor.position.y <= 0.02) {
-            if (sensorVel.y < -1.0 && onIceHitSound) onIceHitSound();
-            sensor.position.y = 0.02;
-            sensorVel.y = 0;
-            sensorVel.x *= Math.max(0, 1 - 8 * dt);
-            sensorVel.z *= Math.max(0, 1 - 8 * dt);
-            sensor.rotation.set(Math.PI / 2, Math.atan2(offset.x, offset.z), 0);
-          } else {
-            sensor.rotation.set(offset.z * 0.6, 0, -offset.x * 0.6);
-          }
-        }
-      }
-    } else {
-      sensorInWater = Math.hypot(sonarWorld.x - holePos.x, sonarWorld.z - holePos.z) < 1.8;
-      sensor.position.set(holePos.x + 0.04, 0.01, holePos.z + 0.03);
-      sensor.rotation.set(0, 0, 0);
-    }
-
-    const cAttr = cableLine.geometry.attributes.position;
-    const mid = sonarWorld.clone().lerp(sensor.position, 0.5);
-    mid.y = Math.max(0.015, mid.y - 0.08);
-    cAttr.setXYZ(0, sonarWorld.x, sonarWorld.y, sonarWorld.z);
-    cAttr.setXYZ(1, mid.x, mid.y, mid.z);
-    cAttr.setXYZ(2, sensor.position.x, sensor.position.y + 0.045, sensor.position.z);
-    cAttr.needsUpdate = true;
-
-    histTimer += dt;
-    if (histTimer >= 0.06) {
-      histTimer = 0;
-      history.shift();
-      if (!sensorInWater) {
-        history.push({ depth: null, lure: null, fishY: null, fishSize: 0 });
-      } else {
-        const hasFish = fishApproaching || biteActive || !!fishOn;
-        const fDepth = hasFish ? Math.min(curDepth - 0.1, effectiveDepth + 0.25 + Math.sin(t * 4) * 0.18) : null;
-        history.push({
-          depth: curDepth,
-          lure: lureInWater ? effectiveDepth : null,
-          fishY: fDepth,
-          fishSize: fishOn ? 1.0 : (biteActive ? 0.8 : 0.55)
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: 0xea580c,
+            roughness: 0.45,
+            metalness: 0.15
         });
-      }
-    }
-
-    const maxScale = Math.max(2, Math.ceil(curDepth + 0.5));
-    const toY = (d) => 46 + Math.min(1, Math.max(0, d / maxScale)) * 165;
-
-    if (modelName === 'Практик 6М') {
-      ctx.fillStyle = '#9ca3af'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = '#111827'; ctx.font = 'bold 24px monospace';
-      ctx.fillText(sensorInWater ? `${curDepth.toFixed(1)}м` : '--- м', 10, 30);
-      ctx.font = '13px sans-serif'; ctx.fillText('ПРАКТИК 6М • ПРО', 105, 26);
-
-      if (!sensorInWater) {
-        ctx.fillStyle = '#1f2937'; ctx.font = 'bold 15px sans-serif';
-        ctx.fillText('ДАТЧИК НЕ В ВОДЕ', 26, 130);
-      } else {
-        history.forEach((h, idx) => {
-          if (h.depth === null) return;
-          const x = 8 + idx * 2.9;
-          const by = toY(h.depth);
-          ctx.fillStyle = '#1f2937'; ctx.fillRect(x, by, 3, 220 - by);
-          if (h.lure !== null) { ctx.fillStyle = '#000'; ctx.fillRect(x, toY(h.lure), 3, 3); }
-          if (h.fishY !== null) { ctx.fillStyle = '#000'; ctx.fillRect(x, toY(h.fishY) - 2, 3, 6 * h.fishSize); }
-        });
-      }
-
-      ctx.strokeStyle = '#374151'; ctx.strokeRect(202, 42, 46, 178);
-      if (sensorInWater) {
-        const curBy = toY(curDepth);
-        ctx.fillStyle = '#000'; ctx.fillRect(204, curBy, 42, 220 - curBy);
-        if (lureInWater) ctx.fillRect(206, toY(effectiveDepth), 38, 4);
-        if (fishApproaching || biteActive || fishOn) ctx.fillRect(206, toY(effectiveDepth + 0.2), 38, 9);
-      }
-    } else if (isGarmin) {
-      ctx.fillStyle = '#040d1a'; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = '#1e3a5f'; ctx.lineWidth = 1;
-      for (let r = 45; r <= 180; r += 45) {
-        ctx.beginPath(); ctx.arc(32, 46, r, 0, Math.PI * 0.48); ctx.stroke();
-      }
-      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 14px monospace';
-      ctx.fillText(`GARMIN LiveScope • ${sensorInWater ? curDepth.toFixed(1) + 'м' : 'НЕТ ЛУНКИ'}`, 10, 22);
-
-      if (sensorInWater) {
-        ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(32, toY(curDepth));
-        ctx.lineTo(130, toY(curDepth * 0.94) + Math.sin(t) * 2);
-        ctx.lineTo(225, toY(curDepth * 0.88));
-        ctx.stroke();
-
-        if (lureInWater) {
-          const lx = 68 + Math.sin(t * 2.5) * 6;
-          const ly = toY(effectiveDepth);
-          ctx.fillStyle = '#facc15';
-          ctx.beginPath(); ctx.arc(lx, ly, 5, 0, Math.PI * 2); ctx.fill();
-        }
-        if (fishApproaching || biteActive || fishOn) {
-          const distOff = fishOn ? 6 : (biteActive ? 14 : 42 + Math.sin(t * 2) * 18);
-          ctx.fillStyle = '#ef4444';
-          ctx.beginPath(); ctx.ellipse(68 + distOff, toY(effectiveDepth) + 6, 18, 6, -0.1, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-    } else {
-      const isMax = modelName === 'Практик 8 MAX';
-      ctx.fillStyle = '#061529'; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 22px monospace';
-      ctx.fillText(sensorInWater ? `${curDepth.toFixed(1)}м` : '--- м', 10, 28);
-      ctx.fillStyle = '#facc15'; ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(modelName, 92, 24);
-
-      if (!sensorInWater) {
-        ctx.fillStyle = '#f87171'; ctx.font = 'bold 15px sans-serif';
-        ctx.fillText('ОПУСТИ ДАТЧИК В ЛУНКУ', 20, 130);
-      } else {
-        const histWidth = isMax ? 148 : 204;
-        const stepX = histWidth / history.length;
-        history.forEach((h, idx) => {
-          if (h.depth === null) return;
-          const x = 6 + idx * stepX;
-          const by = toY(h.depth);
-          ctx.fillStyle = '#ef4444'; ctx.fillRect(x, by, stepX + 0.5, 6);
-          ctx.fillStyle = '#f59e0b'; ctx.fillRect(x, by + 6, stepX + 0.5, 220 - by - 6);
-          if (h.lure !== null) { ctx.fillStyle = '#facc15'; ctx.fillRect(x, toY(h.lure), stepX + 0.5, 3); }
-          if (h.fishY !== null) {
-            ctx.fillStyle = h.fishSize > 0.7 ? '#ef4444' : '#22c55e';
-            ctx.fillRect(x, toY(h.fishY) - 2, stepX + 0.5, 7 * h.fishSize);
-          }
+        const bezelMat = new THREE.MeshStandardMaterial({
+            color: 0x111827,
+            roughness: 0.6
         });
 
-        if (isMax) {
-          ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(160, 42, 46, 178);
-          ctx.fillStyle = '#ef4444'; ctx.fillRect(162, 198, 42, 20);
-          if (lureInWater && curDepth - effectiveDepth < 2.0) {
-            const zy = 200 - ((curDepth - effectiveDepth) / 2.0) * 150;
-            ctx.fillStyle = '#facc15'; ctx.fillRect(164, zy, 38, 4);
-          }
-          if (fishApproaching || biteActive || fishOn) {
-            ctx.fillStyle = '#ef4444'; ctx.fillRect(164, 175, 38, 12);
-          }
-        }
-      }
+        const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, 0.032), bodyMat);
+        root.add(caseMesh);
 
-      ctx.strokeStyle = '#1e3a5f'; ctx.strokeRect(212, 42, 36, 178);
-      if (sensorInWater) {
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(214, toY(curDepth), 32, 220 - toY(curDepth));
-        if (lureInWater) { ctx.fillStyle = '#facc15'; ctx.fillRect(216, toY(effectiveDepth), 28, 4); }
-      }
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.115, 0.006), bezelMat);
+        bezel.position.set(0, 0.018, 0.016);
+        root.add(bezel);
+
+        const screenMat = new THREE.MeshBasicMaterial({ map: this.texture });
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.086, 0.106), screenMat);
+        screen.position.set(0, 0.018, 0.0195);
+        root.add(screen);
+
+        this.addPhysicalButton(root, {
+            id: 'power',
+            label: 'PWR',
+            x: -0.026,
+            y: -0.058,
+            color: 0xdc2626,
+            onPress: () => this.togglePower()
+        });
+
+        this.addPhysicalButton(root, {
+            id: 'mode',
+            label: 'MODE',
+            x: 0.026,
+            y: -0.058,
+            color: 0x2563eb,
+            onPress: () => this.cycleMode()
+        });
+
+        return root;
     }
 
-    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 224, 256, 32);
-    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 12px sans-serif';
-    ctx.fillText(`${locName} • Садок: ${sackWeight.toFixed(1)}/${boxCapKg}кг`, 8, 244);
-    screenTex.needsUpdate = true;
-  }
+    addPhysicalButton(parent, cfg) {
+        const btnMat = new THREE.MeshStandardMaterial({
+            color: cfg.color,
+            roughness: 0.35,
+            emissive: cfg.color,
+            emissiveIntensity: 0.2
+        });
 
-  createPhysicsItem(group, { halfHeight: 0.022, mass: 0.45 });
-  return { group, sensor, update };
+        const btnMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.014, 0.015, 0.008, 16),
+            btnMat
+        );
+        btnMesh.rotation.x = Math.PI / 2;
+        btnMesh.position.set(cfg.x, cfg.y, 0.018);
+
+        btnMesh.userData = {
+            id: cfg.id,
+            baseZ: 0.018,
+            pressDepth: 0,
+            onPress: cfg.onPress
+        };
+
+        parent.add(btnMesh);
+        this.buttons.push(btnMesh);
+    }
+
+    togglePower() {
+        this.isOn = !this.isOn;
+        if (!this.isOn) {
+            this.ctx.fillStyle = '#030712';
+            this.ctx.fillRect(0, 0, 512, 512);
+            this.texture.needsUpdate = true;
+        }
+    }
+
+    cycleMode() {
+        if (!this.isOn) return;
+        this.modeIndex = (this.modeIndex + 1) % this.modes.length;
+    }
+
+    triggerButton(btnMesh) {
+        const now = performance.now();
+        if (now - this.lastPressTime < 320) return;
+        this.lastPressTime = now;
+
+        btnMesh.userData.pressDepth = 1.0;
+        if (btnMesh.userData.onPress) {
+            btnMesh.userData.onPress();
+        }
+    }
+
+    checkTouchInteraction(fingerWorldPositions) {
+        const btnWorldPos = new THREE.Vector3();
+        this.buttons.forEach((btn) => {
+            btn.getWorldPosition(btnWorldPos);
+            fingerWorldPositions.forEach((fingerPos) => {
+                if (fingerPos && fingerPos.distanceTo(btnWorldPos) < 0.025) {
+                    this.triggerButton(btn);
+                }
+            });
+        });
+    }
+
+    raycastButtons(raycaster) {
+        const hits = raycaster.intersectObjects(this.buttons, false);
+        const firstHit = hits.at(0);
+        if (firstHit) {
+            this.triggerButton(firstHit.object);
+            return true;
+        }
+        return false;
+    }
+
+    renderScreen(data = {}) {
+        if (!this.isOn) return;
+        const ctx = this.ctx;
+        const w = 512;
+        const h = 512;
+        const modeName = this.modes.at(this.modeIndex);
+
+        ctx.fillStyle = '#04121c';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(0, 0, w, 56);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('ПРАКТИК 8 • ' + modeName, 16, 38);
+
+        const depth = data.depth || 4.5;
+        ctx.textAlign = 'right';
+        ctx.fillText(depth.toFixed(1) + ' м', w - 16, 38);
+
+        ctx.strokeStyle = '#1e3a5f';
+        ctx.lineWidth = 2;
+        for (let i = 1; i <= 4; i++) {
+            const y = 56 + ((h - 90) * i) / 4;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(0, h - 34, w, 34);
+
+        const lureRatio = Math.min(1, Math.max(0, (data.lureY || 2.5) / depth));
+        const lurePixelY = 66 + lureRatio * (h - 110);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(w * 0.45, lurePixelY, 52, 6);
+
+        if (data.fishList) {
+            data.fishList.forEach((fish, idx) => {
+                const fRatio = Math.min(1, Math.max(0, fish.depth / depth));
+                const fy = 66 + fRatio * (h - 110);
+                const fx = 90 + ((idx * 110) % 320);
+
+                ctx.fillStyle = modeName === 'ЭХОВИЗОР' ? '#22c55e' : '#ef4444';
+                ctx.beginPath();
+                ctx.arc(fx, fy, modeName === 'ЗУМ' ? 14 : 10, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        this.texture.needsUpdate = true;
+    }
+
+    update(dt, data = {}) {
+        this.buttons.forEach((btn) => {
+            if (btn.userData.pressDepth > 0) {
+                btn.userData.pressDepth = Math.max(0, btn.userData.pressDepth - dt * 5);
             }
+            btn.position.z = btn.userData.baseZ - btn.userData.pressDepth * 0.0035;
+        });
+
+        this.renderScreen(data);
+    }
+}
+
+export function createSonar(scene) {
+    return new SonarDevice(scene);
+}
+
