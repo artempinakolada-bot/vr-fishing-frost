@@ -22,45 +22,106 @@ export class SonarDevice {
         this.mesh = this.buildMesh();
         this.group = this.mesh;
         this.scene.add(this.mesh);
+
+        this.buildCableAndSensor();
     }
 
     buildMesh() {
         const root = new THREE.Group();
 
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.15 });
-        const bezelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+        const orangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4, metalness: 0.15 });
+        const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+        const uniboxMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.75 });
 
-        const caseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, 0.032), bodyMat);
-        root.add(caseMesh);
+        this.unibox = new THREE.Group();
+        const boxBase = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.19), uniboxMat);
+        boxBase.position.set(0, -0.085, 0.01);
+        const boxBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, 0.025), uniboxMat);
+        boxBack.position.set(0, -0.015, -0.075);
+        boxBack.rotation.x = -0.35;
+        this.unibox.add(boxBase, boxBack);
+        this.unibox.visible = false;
+        root.add(this.unibox);
 
-        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.115, 0.006), bezelMat);
-        bezel.position.set(0, 0.018, 0.016);
-        root.add(bezel);
+        this.headGroup = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.175, 0.036), orangeMat);
+        this.headGroup.add(body);
+
+        const bumperTop = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.018, 0.044), rubberMat);
+        bumperTop.position.y = 0.088;
+        const bumperBot = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.018, 0.044), rubberMat);
+        bumperBot.position.y = -0.088;
+        const bumperL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.185, 0.044), rubberMat);
+        bumperL.position.x = -0.058;
+        const bumperR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.185, 0.044), rubberMat);
+        bumperR.position.x = 0.058;
+        this.headGroup.add(bumperTop, bumperBot, bumperL, bumperR);
+
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.014, 0.024), rubberMat);
+        visor.position.set(0, 0.074, 0.022);
+        this.headGroup.add(visor);
+
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.116, 0.008), rubberMat);
+        bezel.position.set(0, 0.016, 0.018);
+        this.headGroup.add(bezel);
 
         const screen = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.086, 0.106),
+            new THREE.PlaneGeometry(0.088, 0.108),
             new THREE.MeshBasicMaterial({ map: this.texture })
         );
-        screen.position.set(0, 0.018, 0.0195);
-        root.add(screen);
+        screen.position.set(0, 0.016, 0.0225);
+        this.headGroup.add(screen);
 
-        this.addPhysicalButton(root, {
+        const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.025, 12), rubberMat);
+        plug.position.set(0, -0.102, 0);
+        this.headGroup.add(plug);
+
+        this.addPhysicalButton(this.headGroup, {
             id: 'power',
-            x: -0.026,
-            y: -0.058,
+            x: -0.028,
+            y: -0.06,
             color: 0xdc2626,
             onPress: () => this.togglePower()
         });
 
-        this.addPhysicalButton(root, {
+        this.addPhysicalButton(this.headGroup, {
             id: 'mode',
-            x: 0.026,
-            y: -0.058,
+            x: 0.028,
+            y: -0.06,
             color: 0x2563eb,
             onPress: () => this.cycleMode()
         });
 
+        root.add(this.headGroup);
         return root;
+    }
+
+    buildCableAndSensor() {
+        this.sensorGroup = new THREE.Group();
+
+        const floatMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.022, 0.022, 0.045, 16),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 })
+        );
+        floatMesh.position.y = 0.015;
+        this.sensorGroup.add(floatMesh);
+
+        const probeBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.014, 0.015, 0.085, 16),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.25 })
+        );
+        probeBody.position.y = -0.045;
+        this.sensorGroup.add(probeBody);
+
+        this.scene.add(this.sensorGroup);
+
+        const cablePts = new Array(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+        this.cableGeo = new THREE.BufferGeometry().setFromPoints(cablePts);
+        this.cableLine = new THREE.Line(
+            this.cableGeo,
+            new THREE.LineBasicMaterial({ color: 0xf97316, linewidth: 2 })
+        );
+        this.scene.add(this.cableLine);
     }
 
     addPhysicalButton(parent, cfg) {
@@ -68,16 +129,16 @@ export class SonarDevice {
             color: cfg.color,
             roughness: 0.35,
             emissive: cfg.color,
-            emissiveIntensity: 0.2
+            emissiveIntensity: 0.25
         });
 
-        const btnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.008, 16), btnMat);
+        const btnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.01, 16), btnMat);
         btnMesh.rotation.x = Math.PI / 2;
-        btnMesh.position.set(cfg.x, cfg.y, 0.018);
+        btnMesh.position.set(cfg.x, cfg.y, 0.021);
 
         btnMesh.userData = {
             id: cfg.id,
-            baseZ: 0.018,
+            baseZ: 0.021,
             pressDepth: 0,
             onPress: cfg.onPress
         };
@@ -116,7 +177,7 @@ export class SonarDevice {
         this.buttons.forEach((btn) => {
             btn.getWorldPosition(btnWorldPos);
             fingerWorldPositions.forEach((fingerPos) => {
-                if (fingerPos && fingerPos.distanceTo(btnWorldPos) < 0.028) {
+                if (fingerPos && fingerPos.distanceTo(btnWorldPos) < 0.032) {
                     this.triggerButton(btn);
                 }
             });
@@ -205,6 +266,33 @@ export class SonarDevice {
             btn.position.z = btn.userData.baseZ - btn.userData.pressDepth * 0.0035;
         });
 
+        if (this.unibox && this.headGroup) {
+            const useBox = !!params.hasUnibox && !this.mesh.userData.held;
+            this.unibox.visible = useBox;
+            this.headGroup.rotation.x = useBox ? -0.58 : 0;
+        }
+
+        const headWorld = new THREE.Vector3();
+        this.mesh.getWorldPosition(headWorld);
+        const holePos = params.holePos || new THREE.Vector3(0, 0, -0.65);
+
+        if (!this.mesh.userData.held && headWorld.distanceTo(holePos) < 1.35) {
+            this.sensorGroup.position.set(holePos.x, 0.008, holePos.z);
+        } else {
+            this.sensorGroup.position.set(headWorld.x + 0.06, Math.max(0.03, headWorld.y - 0.14), headWorld.z);
+        }
+
+        const cAttr = this.cableGeo.attributes.position;
+        const p0 = new THREE.Vector3(headWorld.x, headWorld.y - 0.09, headWorld.z);
+        const p3 = new THREE.Vector3(this.sensorGroup.position.x, this.sensorGroup.position.y + 0.02, this.sensorGroup.position.z);
+        const midX = (p0.x + p3.x) * 0.5;
+        const midZ = (p0.z + p3.z) * 0.5;
+        cAttr.setXYZ(0, p0.x, p0.y, p0.z);
+        cAttr.setXYZ(1, midX, Math.max(0.005, p0.y * 0.45), midZ);
+        cAttr.setXYZ(2, midX, 0.015, midZ);
+        cAttr.setXYZ(3, p3.x, p3.y, p3.z);
+        cAttr.needsUpdate = true;
+
         this.renderScreen(params);
     }
 }
@@ -224,7 +312,7 @@ export function createPhysicsItem(mesh, opts = {}) {
 
 export function stepItemPhysics(mesh, dt, onHit) {
     const p = mesh.userData.physics;
-    if (!p) return;
+    if (!p || mesh.userData.held) return;
     if (mesh.position.y > p.halfHeight + 0.002) {
         p.vel.y -= 9.8 * dt;
         mesh.position.addScaledVector(p.vel, dt);
