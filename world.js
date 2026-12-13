@@ -1,20 +1,73 @@
 import * as THREE from 'three';
 
 export const LOCATIONS = new Array(
-    { id: 'toshnya', name: 'Река Тошня', maxDepth: 4.5, iceColor: 0xdbeafe, shoreShape: 'river', bankDist: 18, cliffHeight: 4, spinFish: new Array('Окунь', 'Щука', 'Судак'), mormFish: new Array('Плотва', 'Окунь', 'Ерш', 'Лещ') },
-    { id: 'katromskoe', name: 'Катромское оз.', maxDepth: 6.0, iceColor: 0xe0f2fe, shoreShape: 'oval', bankDist: 28, cliffHeight: 6, spinFish: new Array('Окунь', 'Щука', 'Налим'), mormFish: new Array('Плотва', 'Подлещик', 'Окунь', 'Карась') },
-    { id: 'nikolo', name: 'Николо-Катромское', maxDepth: 7.5, iceColor: 0xdbeafe, shoreShape: 'bay', bankDist: 34, cliffHeight: 8, spinFish: new Array('Щука', 'Судак', 'Окунь'), mormFish: new Array('Лещ', 'Плотва', 'Густера', 'Ерш') },
-    { id: 'beloe', name: 'Белое озеро', maxDepth: 11.0, iceColor: 0xf0f9ff, shoreShape: 'wide', bankDist: 50, cliffHeight: 7, spinFish: new Array('Судак', 'Щука', 'Берш', 'Налим'), mormFish: new Array('Синец', 'Лещ', 'Плотва', 'Окунь') },
-    { id: 'ladoga', name: 'Ладожский плёс', maxDepth: 16.0, iceColor: 0xe0f2fe, shoreShape: 'open', bankDist: 66, cliffHeight: 16, spinFish: new Array('Судак', 'Щука', 'Окунь', 'Палия'), mormFish: new Array('Сиг', 'Корюшка', 'Плотва', 'Окунь') },
-    { id: 'rybinka', name: 'Рыбинское вдхр.', maxDepth: 14.0, iceColor: 0xdbeafe, shoreShape: 'strait', bankDist: 58, cliffHeight: 12, spinFish: new Array('Судак', 'Берш', 'Щука', 'Налим'), mormFish: new Array('Лещ', 'Плотва', 'Синец', 'Окунь') }
+    { id: 'toshnya', name: 'Река Тошня', maxDepth: 5.5, iceColor: 0xdbeafe, size: 220, bankDist: 22, spinFish: new Array('Окунь', 'Щука', 'Судак'), mormFish: new Array('Плотва', 'Окунь', 'Ерш', 'Лещ') },
+    { id: 'katromskoe', name: 'Катромское оз.', maxDepth: 7.0, iceColor: 0xe0f2fe, size: 260, bankDist: 34, spinFish: new Array('Окунь', 'Щука', 'Налим'), mormFish: new Array('Плотва', 'Подлещик', 'Окунь', 'Карась') },
+    { id: 'nikolo', name: 'Николо-Катромское', maxDepth: 8.5, iceColor: 0xdbeafe, size: 280, bankDist: 38, spinFish: new Array('Щука', 'Судак', 'Окунь'), mormFish: new Array('Лещ', 'Плотва', 'Густера', 'Ерш') },
+    { id: 'beloe', name: 'Белое озеро', maxDepth: 12.0, iceColor: 0xf0f9ff, size: 420, bankDist: 65, spinFish: new Array('Судак', 'Щука', 'Берш', 'Налим'), mormFish: new Array('Синец', 'Лещ', 'Плотва', 'Окунь') },
+    { id: 'ladoga', name: 'Ладожский плёс', maxDepth: 18.0, iceColor: 0xe0f2fe, size: 480, bankDist: 80, spinFish: new Array('Судак', 'Щука', 'Окунь', 'Палия'), mormFish: new Array('Сиг', 'Корюшка', 'Плотва', 'Окунь') },
+    { id: 'rybinka', name: 'Рыбинское вдхр.', maxDepth: 15.0, iceColor: 0xdbeafe, size: 460, bankDist: 75, spinFish: new Array('Судак', 'Берш', 'Щука', 'Налим'), mormFish: new Array('Лещ', 'Плотва', 'Синец', 'Окунь') }
 );
 
-export function getDepthAt(locIdx, x = 0, z = 0) {
+export function getWaterMaskAndDepth(locIdx, x, z) {
     const loc = LOCATIONS.at(locIdx) || LOCATIONS.at(0);
-    const distFromShore = Math.max(2, z + loc.bankDist);
-    const ratio = Math.min(1, distFromShore / (loc.bankDist * 1.35));
-    const holeVar = Math.sin(x * 0.15) * 0.4 + Math.cos(z * 0.15) * 0.4;
-    return Math.max(1.4, loc.maxDepth * ratio + holeVar);
+    if (loc.id === 'toshnya') {
+        const riverCenterX = Math.sin(z * 0.045) * 26 + Math.cos(z * 0.02) * 12;
+        const distRiver = Math.abs(x - riverCenterX);
+        const bayDist = Math.hypot(x - (riverCenterX + 18), z - 12);
+        if (bayDist < 14) return { isWater: true, depth: Math.max(1.2, 2.6 - bayDist * 0.1), zone: 'red' };
+        if (distRiver < 16 && Math.abs(z) < 105) {
+            const norm = 1 - distRiver / 16;
+            const holePit = Math.sin(z * 0.09) > 0.3 ? 1.6 : 0;
+            return { isWater: true, depth: Math.max(1.1, norm * 3.8 + holePit), zone: norm > 0.6 ? 'blue' : 'yellow' };
+        }
+        return { isWater: false, depth: 0, zone: 'land' };
+    }
+    if (loc.id === 'katromskoe') {
+        const rx = 34;
+        const rz = 78;
+        const d = (x * x) / (rx * rx) + ((z - 25) * (z - 25)) / (rz * rz);
+        if (d <= 1.0) {
+            if (z > 65) return { isWater: true, depth: 1.4, zone: 'yellow' };
+            const pit1 = Math.hypot(x + 4, z - 5) < 22 ? 2.4 : 0;
+            const pit2 = Math.hypot(x - 6, z - 42) < 18 ? 2.2 : 0;
+            return { isWater: true, depth: Math.max(1.5, (1 - d) * 4.5 + pit1 + pit2), zone: 'blue' };
+        }
+        return { isWater: false, depth: 0, zone: 'land' };
+    }
+    if (loc.id === 'nikolo') {
+        const d = (x * x) / (58 * 58) + ((z - 28) * (z - 28)) / (68 * 68);
+        if (d <= 1.0) {
+            const channelX = z < 20 ? -10 + (20 - z) * 0.4 : 16;
+            const distChannel = Math.abs(x - channelX);
+            if (x < -12 && z > 10) return { isWater: true, depth: 1.3, zone: 'yellow' };
+            const inDeep = distChannel < 18 && z > -25 && z < 75;
+            return { isWater: true, depth: inDeep ? 6.8 + Math.sin(z * 0.1) * 1.2 : 2.5, zone: inDeep ? 'blue' : 'red' };
+        }
+        return { isWater: false, depth: 0, zone: 'land' };
+    }
+    if (loc.id === 'beloe') {
+        const d = (x * x) / (135 * 135) + ((z - 85) * (z - 85)) / (115 * 115);
+        if (d <= 1.0) {
+            const edge = 1 - d;
+            if (edge < 0.14) return { isWater: true, depth: 1.8, zone: 'yellow' };
+            if (edge < 0.28) return { isWater: true, depth: 4.5, zone: 'red' };
+            return { isWater: true, depth: Math.min(12.0, 6.5 + edge * 6.5), zone: 'blue' };
+        }
+        return { isWater: false, depth: 0, zone: 'land' };
+    }
+    const maxR = loc.bankDist * 1.4;
+    const dist = Math.hypot(x, z - maxR * 0.55);
+    if (dist <= maxR) {
+        const ratio = 1 - dist / maxR;
+        return { isWater: true, depth: Math.max(1.5, ratio * loc.maxDepth), zone: ratio > 0.4 ? 'blue' : 'red' };
+    }
+    return { isWater: false, depth: 0, zone: 'land' };
+}
+
+export function getDepthAt(locIdx, x = 0, z = 0) {
+    const info = getWaterMaskAndDepth(locIdx, x, z);
+    return info.isWater ? info.depth : 1.5;
 }
 
 function createWoodTextures() {
@@ -27,12 +80,11 @@ function createWoodTextures() {
     for (let i = 0; i < 4500; i++) {
         const y = Math.random() * 1024;
         const x = Math.random() * 1024;
-        const len = 40 + Math.random() * 180;
         ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(45, 22, 6, 0.25)' : 'rgba(168, 112, 58, 0.22)';
         ctx.lineWidth = 1 + Math.random() * 2.5;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + len, y + (Math.random() - 0.5) * 4);
+        ctx.lineTo(x + 40 + Math.random() * 180, y + (Math.random() - 0.5) * 4);
         ctx.stroke();
     }
     const tex = new THREE.CanvasTexture(c);
@@ -50,15 +102,13 @@ function createSnowTexture() {
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 18000; i++) {
-        const x = Math.random() * 1024;
-        const y = Math.random() * 1024;
         ctx.fillStyle = Math.random() > 0.4 ? '#ffffff' : '#cbd5e1';
-        ctx.fillRect(x, y, 2, 2);
+        ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(24, 24);
+    tex.repeat.set(32, 32);
     tex.anisotropy = 8;
     return tex;
 }
@@ -81,7 +131,6 @@ function playDoorSound(isOpening) {
         osc.stop(now + 0.4);
     } catch (e) {}
 }
-
 export class GameWorld {
     constructor(scene, onLocationChange) {
         this.scene = scene;
@@ -113,7 +162,7 @@ export class GameWorld {
         this.scene.add(this.hemiLight);
 
         this.sunLight = new THREE.DirectionalLight(0xfff7ed, 1.35);
-        this.sunLight.position.set(35, 50, -25);
+        this.sunLight.position.set(45, 65, -35);
         this.scene.add(this.sunLight);
     }
 
@@ -128,7 +177,7 @@ export class GameWorld {
         this.snags = new Array();
 
         const loc = LOCATIONS.at(index);
-        this.buildTerrainAndIce(loc);
+        this.buildTerrainAndVegetation(loc);
         this.buildVillageBuildings(loc);
         this.buildBuran(loc);
         this.buildLocationStand(loc);
@@ -140,77 +189,119 @@ export class GameWorld {
     }
 
     spawnFishSchools(loc) {
-        for (let i = 0; i < 8; i++) {
-            this.fishSchools.push({
-                x: (Math.random() - 0.5) * 32,
-                z: -loc.bankDist + 8 + Math.random() * 35,
-                depth: 1.5 + Math.random() * (loc.maxDepth - 1.8),
-                feedTimer: 0
-            });
+        for (let i = 0; i < 16; i++) {
+            const rx = (Math.random() - 0.5) * (loc.size * 0.55);
+            const rz = -15 + Math.random() * (loc.size * 0.55);
+            const info = getWaterMaskAndDepth(this.currentLocIndex, rx, rz);
+            if (info.isWater) {
+                this.fishSchools.push({
+                    x: rx,
+                    z: rz,
+                    depth: Math.max(1.2, info.depth * (0.4 + Math.random() * 0.5)),
+                    feedTimer: 0
+                });
+            }
         }
-        for (let j = 0; j < 5; j++) {
-            this.snags.push({
-                x: (Math.random() - 0.5) * 36,
-                z: -loc.bankDist + 10 + Math.random() * 35,
-                radius: 0.45
-            });
+        for (let j = 0; j < 8; j++) {
+            const sx = (Math.random() - 0.5) * 60;
+            const sz = 5 + Math.random() * 60;
+            this.snags.push({ x: sx, z: sz, radius: 0.5 });
         }
     }
 
-    buildTerrainAndIce(loc) {
-        const iceMat = new THREE.MeshStandardMaterial({ color: loc.iceColor, roughness: 0.35, metalness: 0.12 });
-        const ice = new THREE.Mesh(new THREE.CircleGeometry(150, 72), iceMat);
+    buildTerrainAndVegetation(loc) {
+        const iceMat = new THREE.MeshStandardMaterial({ color: loc.iceColor, roughness: 0.32, metalness: 0.14 });
+        const ice = new THREE.Mesh(new THREE.PlaneGeometry(loc.size * 1.4, loc.size * 1.4), iceMat);
         ice.rotation.x = -Math.PI / 2;
         this.worldGroup.add(ice);
 
-        const terrainGeo = new THREE.PlaneGeometry(260, 260, 96, 96);
+        const segs = 128;
+        const terrainGeo = new THREE.PlaneGeometry(loc.size, loc.size, segs, segs);
         terrainGeo.rotateX(-Math.PI / 2);
         const posAttr = terrainGeo.attributes.position;
 
         for (let i = 0; i < posAttr.count; i++) {
             const x = posAttr.getX(i);
             const z = posAttr.getZ(i);
-            let h = -0.35;
+            const info = getWaterMaskAndDepth(this.currentLocIndex, x, z);
 
-            const bankEdge = -loc.bankDist + Math.sin(x * 0.06) * 3.5;
-            if (z < bankEdge) {
-                const distIn = bankEdge - z;
-                h = Math.min(1.5, distIn * 0.32);
-                if (distIn > 22) {
-                    const ridge = Math.sin(x * 0.08) * Math.cos(z * 0.07) * 0.5 + 0.5;
-                    h += (distIn - 22) * 0.25 * ridge * (loc.cliffHeight / 6);
-                }
+            if (info.isWater) {
+                posAttr.setY(i, -0.25);
+            } else {
+                const basePlateau = z < -14 && Math.abs(x) < 24 ? 1.35 : 1.1;
+                const hills = (Math.sin(x * 0.04) * Math.cos(z * 0.04) + 1) * 2.2;
+                const mountain = z < -45 || Math.abs(x) > loc.size * 0.34 ? (Math.abs(z + 45) * 0.14) : 0;
+                posAttr.setY(i, basePlateau + hills * 0.45 + mountain);
             }
-
-            if (loc.shoreShape === 'river' || loc.shoreShape === 'strait') {
-                const farEdge = loc.bankDist + Math.cos(x * 0.05) * 4.0;
-                if (z > farEdge) {
-                    const distFar = z - farEdge;
-                    const cliff = Math.min(loc.cliffHeight, distFar * 0.65);
-                    const noise = Math.sin(x * 0.14) * 1.4 + Math.cos(z * 0.12) * 1.1;
-                    h = Math.max(h, cliff + noise);
-                }
-            }
-
-            if ((loc.shoreShape === 'bay' || loc.shoreShape === 'oval') && Math.abs(x) > 36) {
-                const sideDist = Math.abs(x) - 36;
-                h = Math.max(h, Math.min(loc.cliffHeight * 0.85, sideDist * 0.38));
-            }
-
-            posAttr.setY(i, h);
         }
 
         terrainGeo.computeVertexNormals();
         const snowMat = new THREE.MeshStandardMaterial({ map: this.snowTex, roughness: 0.92, metalness: 0.02 });
         this.worldGroup.add(new THREE.Mesh(terrainGeo, snowMat));
 
-        const bz = -loc.bankDist;
-        const pines = new Array(
-            [-26, bz - 9], [-18, bz - 16], [19, bz - 11],
-            [27, bz - 19], [-11, bz - 24], [14, bz - 25], [-32, bz - 15], [33, bz - 14]
-        );
-        pines.forEach((p) => this.addDetailedPine(p.at(0), 1.45, p.at(1)));
+        const reedMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 });
+        const reedTopMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+
+        for (let r = 0; r < 140; r++) {
+            const rx = (Math.random() - 0.5) * (loc.size * 0.72);
+            const rz = -25 + Math.random() * (loc.size * 0.72);
+            const info = getWaterMaskAndDepth(this.currentLocIndex, rx, rz);
+            if (info.isWater && info.zone === 'yellow' && Math.hypot(rx, rz) > 6) {
+                this.addReedCluster(rx, 0, rz, reedMat, reedTopMat);
+            }
+        }
+
+        for (let t = 0; t < 75; t++) {
+            const tx = (Math.random() - 0.5) * (loc.size * 0.82);
+            const tz = -loc.size * 0.45 + Math.random() * (loc.size * 0.85);
+            if (Math.abs(tx) < 22 && tz > -36 && tz < -10) continue;
+            const info = getWaterMaskAndDepth(this.currentLocIndex, tx, tz);
+            if (!info.isWater) {
+                if (t % 3 === 0) {
+                    this.addBirchTree(tx, 1.25, tz);
+                } else {
+                    this.addDetailedPine(tx, 1.25, tz);
+                }
+            }
+        }
     }
+
+    addReedCluster(x, y, z, stalkMat, headMat) {
+        const cluster = new THREE.Group();
+        for (let i = 0; i < 6; i++) {
+            const h = 0.75 + Math.random() * 0.45;
+            const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, h, 5), stalkMat);
+            stalk.position.set((Math.random() - 0.5) * 0.35, h / 2, (Math.random() - 0.5) * 0.35);
+            stalk.rotation.z = (Math.random() - 0.5) * 0.22;
+            cluster.add(stalk);
+
+            const head = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 6), headMat);
+            head.position.set(stalk.position.x, h - 0.05, stalk.position.z);
+            cluster.add(head);
+        }
+        cluster.position.set(x, y, z);
+        this.worldGroup.add(cluster);
+    }
+
+    addBirchTree(x, y, z) {
+        const tree = new THREE.Group();
+        const barkMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 5.2, 8), barkMat);
+        trunk.position.y = 2.6;
+        tree.add(trunk);
+
+        const branchMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+        for (let b = 0; b < 5; b++) {
+            const br = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 1.4, 6), branchMat);
+            br.position.set(0, 2.5 + b * 0.55, 0);
+            br.rotation.z = (b % 2 === 0 ? 1 : -1) * 0.65;
+            br.rotation.y = b * 1.2;
+            tree.add(br);
+        }
+        tree.position.set(x, y, z);
+        this.worldGroup.add(tree);
+    }
+
     addDetailedPine(x, y, z) {
         const tree = new THREE.Group();
         const barkMat = new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0x5c3a21, roughness: 0.9 });
@@ -234,7 +325,6 @@ export class GameWorld {
         tree.position.set(x, y, z);
         this.worldGroup.add(tree);
     }
-
     buildBuran(loc) {
         const group = new THREE.Group();
         const bodyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4, metalness: 0.3 });
@@ -258,31 +348,29 @@ export class GameWorld {
         ski.position.set(0, 0.05, -0.85);
         group.add(ski);
 
-        group.position.set(4.5, 0.05, -loc.bankDist + 2.5);
+        group.position.set(5.5, 0.05, -13.5);
         this.worldGroup.add(group);
         this.buran = { group, steerPivot };
     }
 
     buildVillageBuildings(loc) {
-        const baseZ = -loc.bankDist - 10.5;
-
         this.buildLogCabin({
-            x: -8.2, y: 1.5, z: baseZ, w: 5.6, d: 4.8, h: 2.8,
+            x: -10.5, y: 1.35, z: -22.5, rotY: 0.28, w: 6.2, d: 5.2, h: 2.9,
             tint: 0xd97706, roofColor: 0x334155, title: 'СНАСТИ И ЭХОЛОТЫ', style: 'tackle'
         });
 
         this.buildLogCabin({
-            x: -2.0, y: 1.5, z: baseZ - 1.5, w: 4.8, d: 4.4, h: 2.9,
+            x: -3.2, y: 1.35, z: -25.5, rotY: 0.08, w: 5.2, d: 4.6, h: 2.9,
             tint: 0xb45309, roofColor: 0x7f1d1d, title: 'РЫБНЫЙ РЫНОК', style: 'market'
         });
 
         this.buildLogCabin({
-            x: 4.2, y: 1.5, z: baseZ - 1.5, w: 4.8, d: 4.4, h: 2.9,
+            x: 3.6, y: 1.35, z: -25.5, rotY: -0.08, w: 5.2, d: 4.6, h: 2.9,
             tint: 0xa16207, roofColor: 0x1e3a8a, title: 'ПРОКАТ БУРАНА', style: 'rental'
         });
 
         this.buildLogCabin({
-            x: 10.5, y: 1.5, z: baseZ, w: 6.2, d: 5.2, h: 2.9,
+            x: 11.0, y: 1.35, z: -22.5, rotY: -0.28, w: 6.6, d: 5.4, h: 3.0,
             tint: 0x92400e, roofColor: 0x1e293b, title: 'КАФЕ «У ЛУНКИ»', style: 'cafe'
         });
     }
@@ -290,6 +378,7 @@ export class GameWorld {
     buildLogCabin(cfg) {
         const cabin = new THREE.Group();
         cabin.position.set(cfg.x, cfg.y, cfg.z);
+        cabin.rotation.y = cfg.rotY || 0;
 
         const logMat = new THREE.MeshStandardMaterial({
             map: this.woodTex, bumpMap: this.woodTex, bumpScale: 0.03, color: cfg.tint, roughness: 0.78
@@ -307,8 +396,8 @@ export class GameWorld {
 
         const logRadius = 0.14;
         const rows = Math.floor(cfg.h / (logRadius * 1.85));
-        const doorW = 1.15;
-        const doorH = 2.05;
+        const doorW = 1.25;
+        const doorH = 2.1;
 
         for (let r = 0; r < rows; r++) {
             const ly = 0.38 + r * logRadius * 1.85;
@@ -367,10 +456,10 @@ export class GameWorld {
         cabin.add(snowRoof);
 
         this.addInteractiveDoor(cabin, cfg, doorW, doorH);
-        this.addDetailedInterior(cabin, cfg);
+        this.addRichInterior(cabin, cfg);
         this.addCabinSign(cabin, cfg.title, 0, cfg.h + 0.35, cfg.d / 2 + 0.35);
 
-        const lamp = new THREE.PointLight(0xffedd5, 1.5, 10);
+        const lamp = new THREE.PointLight(0xffedd5, 1.8, 12);
         lamp.position.set(0, cfg.h - 0.2, 0);
         cabin.add(lamp);
 
@@ -395,100 +484,120 @@ export class GameWorld {
 
         cabin.add(doorPivot);
 
-        const doorCollider = {
-            minX: cfg.x - doorW / 2,
-            maxX: cfg.x + doorW / 2,
-            minZ: cfg.z + cfg.d / 2 - 0.25,
-            maxZ: cfg.z + cfg.d / 2 + 0.25,
-            active: true
-        };
-        this.colliders.push(doorCollider);
-
         const doorObj = {
             pivot: doorPivot,
             leaf: doorLeaf,
             isOpen: false,
             targetAngle: 0,
-            currentAngle: 0,
-            collider: doorCollider
+            currentAngle: 0
         };
         doorLeaf.userData = { doorObj };
         this.doors.push(doorObj);
     }
-
-    addDetailedInterior(cabin, cfg) {
+    addRichInterior(cabin, cfg) {
         const woodMat = new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0x854d0e, roughness: 0.72 });
         const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.75 });
-        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45 });
-
-        const sideW = (cfg.w - 1.15) / 2;
-        const t = 0.28;
-        this.colliders.push({ minX: cfg.x - cfg.w / 2, maxX: cfg.x + cfg.w / 2, minZ: cfg.z - cfg.d / 2 - t, maxZ: cfg.z - cfg.d / 2 + t, active: true });
-        this.colliders.push({ minX: cfg.x - cfg.w / 2 - t, maxX: cfg.x - cfg.w / 2 + t, minZ: cfg.z - cfg.d / 2, maxZ: cfg.z + cfg.d / 2, active: true });
-        this.colliders.push({ minX: cfg.x + cfg.w / 2 - t, maxX: cfg.x + cfg.w / 2 + t, minZ: cfg.z - cfg.d / 2, maxZ: cfg.z + cfg.d / 2, active: true });
-        this.colliders.push({ minX: cfg.x - cfg.w / 2, maxX: cfg.x - cfg.w / 2 + sideW, minZ: cfg.z + cfg.d / 2 - t, maxZ: cfg.z + cfg.d / 2 + t, active: true });
-        this.colliders.push({ minX: cfg.x + cfg.w / 2 - sideW, maxX: cfg.x + cfg.w / 2, minZ: cfg.z + cfg.d / 2 - t, maxZ: cfg.z + cfg.d / 2 + t, active: true });
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.38 });
 
         const counterZ = -cfg.d / 2 + 1.15;
-        const counter = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.62, 0.95, 0.65), woodMat);
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.68, 0.95, 0.72), woodMat);
         counter.position.set(0, 0.8, counterZ);
         cabin.add(counter);
 
-        this.colliders.push({
-            minX: cfg.x - cfg.w * 0.31,
-            maxX: cfg.x + cfg.w * 0.31,
-            minZ: cfg.z + counterZ - 0.35,
-            maxZ: cfg.z + counterZ + 0.35,
-            active: true
-        });
-
-        const counterWorld = new THREE.Vector3(cfg.x, cfg.y + 1.1, cfg.z + counterZ + 0.45);
+        const counterWorld = new THREE.Vector3(0, 1.1, counterZ + 0.55);
+        cabin.localToWorld(counterWorld);
         const buildingMarker = new THREE.Object3D();
-        buildingMarker.userData = {
-            type: cfg.style,
-            counterWorld: counterWorld
-        };
+        buildingMarker.userData = { type: cfg.style, counterWorld };
         this.buildings.push(buildingMarker);
 
+        for (let s = 0; s < 3; s++) {
+            const shelf = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.72, 0.06, 0.35), woodMat);
+            shelf.position.set(0, 1.1 + s * 0.55, -cfg.d / 2 + 0.28);
+            cabin.add(shelf);
+        }
+
         if (cfg.style === 'tackle') {
-            const showcase = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.58, 0.35, 0.55), glassMat);
-            showcase.position.set(0, 1.42, counterZ);
+            const showcase = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.64, 0.36, 0.64), glassMat);
+            showcase.position.set(0, 1.44, counterZ);
             cabin.add(showcase);
 
-            for (let i = 0; i < 6; i++) {
-                const lure = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.14, 0.04, 0.04),
-                    new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xfacc15 : 0x38bdf8, metalness: 0.7 })
+            const lureColors = new Array(0xef4444, 0x38bdf8, 0xfacc15, 0x22c55e, 0xa855f7, 0xf97316, 0xec4899, 0x14b8a6);
+            for (let i = 0; i < 8; i++) {
+                const vibeBody = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.025, 12, 10),
+                    new THREE.MeshStandardMaterial({ color: lureColors.at(i), metalness: 0.75, roughness: 0.2 })
                 );
-                lure.position.set(-1.1 + i * 0.42, 1.32, counterZ);
-                cabin.add(lure);
+                vibeBody.scale.set(0.5, 0.9, 2.4);
+                vibeBody.position.set(-1.4 + i * 0.4, 1.35, counterZ);
+                cabin.add(vibeBody);
             }
 
-            const rodRack = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.8, cfg.d * 0.55), woodMat);
-            rodRack.position.set(-cfg.w / 2 + 0.35, 1.2, -0.2);
-            cabin.add(rodRack);
+            for (let r = 0; r < 6; r++) {
+                const rodStick = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.006, 0.014, 1.45, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                rodStick.position.set(-cfg.w / 2 + 0.32, 1.15, -1.4 + r * 0.45);
+                rodStick.rotation.z = -0.18;
+                cabin.add(rodStick);
+            }
+
+            for (let b = 0; b < 5; b++) {
+                const baitBox = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.11, 0.11, 0.18, 12),
+                    new THREE.MeshStandardMaterial({ color: b % 2 === 0 ? 0xf59e0b : 0x16a34a })
+                );
+                baitBox.position.set(-1.2 + b * 0.6, 1.75, -cfg.d / 2 + 0.28);
+                cabin.add(baitBox);
+            }
         } else if (cfg.style === 'cafe') {
             const samovar = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.16, 0.22, 0.55, 14),
+                new THREE.CylinderGeometry(0.18, 0.24, 0.62, 16),
                 new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.15 })
             );
-            samovar.position.set(-0.4, 1.55, counterZ);
+            samovar.position.set(-1.1, 1.58, counterZ);
             cabin.add(samovar);
 
-            const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 1.0, 14), ironMat);
-            stove.position.set(cfg.w / 2 - 0.8, 0.82, -cfg.d / 2 + 0.85);
+            const bread = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 14, 10),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
+            );
+            bread.scale.set(1.4, 0.65, 1.0);
+            bread.position.set(-0.35, 1.34, counterZ);
+            cabin.add(bread);
+
+            for (let c = 0; c < 4; c++) {
+                const can = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.075, 0.075, 0.12, 14),
+                    new THREE.MeshStandardMaterial({ color: c % 2 === 0 ? 0xdc2626 : 0x2563eb, metalness: 0.6 })
+                );
+                can.position.set(0.25 + c * 0.22, 1.34, counterZ);
+                cabin.add(can);
+            }
+
+            const thermos = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.065, 0.065, 0.34, 14),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
+            );
+            thermos.position.set(1.35, 1.44, counterZ);
+            cabin.add(thermos);
+
+            const stove = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 1.05, 14), ironMat);
+            stove.position.set(cfg.w / 2 - 0.85, 0.82, -cfg.d / 2 + 0.85);
             cabin.add(stove);
 
             const fireGlow = new THREE.Mesh(
-                new THREE.BoxGeometry(0.25, 0.2, 0.05),
+                new THREE.BoxGeometry(0.28, 0.22, 0.05),
                 new THREE.MeshBasicMaterial({ color: 0xf97316 })
             );
-            fireGlow.position.set(cfg.w / 2 - 0.8, 0.75, -cfg.d / 2 + 1.25);
+            fireGlow.position.set(cfg.w / 2 - 0.85, 0.78, -cfg.d / 2 + 1.28);
             cabin.add(fireGlow);
         } else if (cfg.style === 'market') {
-            const scales = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.35), ironMat);
-            scales.position.set(0.3, 1.4, counterZ);
-            cabin.add(scales);
+            for (let f = 0; f < 4; f++) {
+                const crate = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.28, 0.45), woodMat);
+                crate.position.set(-1.1 + f * 0.75, 1.42, counterZ);
+                cabin.add(crate);
+            }
         }
     }
 
@@ -517,7 +626,7 @@ export class GameWorld {
 
     buildLocationStand(loc) {
         const stand = new THREE.Group();
-        stand.position.set(-2.5, 1.5, -loc.bankDist - 3.5);
+        stand.position.set(-3.2, 1.35, -14.5);
 
         const postMat = new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0x5c3a21 });
         const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 10), postMat);
@@ -586,7 +695,7 @@ export class GameWorld {
         for (const btn of this.standButtons) {
             btn.getWorldPosition(wp);
             for (const hp of handPositions) {
-                if (hp && hp.distanceTo(wp) < 0.14) {
+                if (hp && hp.distanceTo(wp) < 0.16) {
                     this.buildLocation(btn.userData.locIndex);
                     return true;
                 }
@@ -596,7 +705,7 @@ export class GameWorld {
         for (const doorObj of this.doors) {
             doorObj.leaf.getWorldPosition(wp);
             for (const hp of handPositions) {
-                if (hp && hp.distanceTo(wp) < 0.45) {
+                if (hp && hp.distanceTo(wp) < 0.5) {
                     this.toggleDoor(doorObj);
                     return true;
                 }
@@ -608,26 +717,7 @@ export class GameWorld {
     toggleDoor(doorObj) {
         doorObj.isOpen = !doorObj.isOpen;
         doorObj.targetAngle = doorObj.isOpen ? -Math.PI * 0.54 : 0;
-        doorObj.collider.active = !doorObj.isOpen;
         playDoorSound(doorObj.isOpen);
-    }
-
-    resolveCollisions(playerPos, radius = 0.36) {
-        this.colliders.forEach((box) => {
-            if (!box.active) return;
-            const closestX = Math.max(box.minX, Math.min(playerPos.x, box.maxX));
-            const closestZ = Math.max(box.minZ, Math.min(playerPos.z, box.maxZ));
-            const dx = playerPos.x - closestX;
-            const dz = playerPos.z - closestZ;
-            const distSq = dx * dx + dz * dz;
-
-            if (distSq < radius * radius) {
-                const dist = Math.sqrt(distSq) || 0.001;
-                const push = radius - dist;
-                playerPos.x += (dx / dist) * push;
-                playerPos.z += (dz / dist) * push;
-            }
-        });
     }
 
     update(dt, playerPos, rigPos, groundbaitPoint) {
@@ -637,11 +727,9 @@ export class GameWorld {
         });
 
         if (rigPos) {
-            this.resolveCollisions(rigPos, 0.36);
-            const loc = LOCATIONS.at(this.currentLocIndex);
-            const bankEdge = -loc.bankDist;
-            if (rigPos.z < bankEdge - 1.5) {
-                rigPos.y = Math.min(1.5, (bankEdge - rigPos.z) * 0.32);
+            const info = getWaterMaskAndDepth(this.currentLocIndex, rigPos.x, rigPos.z);
+            if (!info.isWater) {
+                rigPos.y = rigPos.z < -14 ? 1.35 : 1.1;
             } else {
                 rigPos.y = 0;
             }
@@ -681,7 +769,3 @@ export class GameWorld {
 export function createWorld(scene, onLocationChange) {
     return new GameWorld(scene, onLocationChange);
 }
-
-
-
-
