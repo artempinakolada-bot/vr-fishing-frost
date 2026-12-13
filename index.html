@@ -50,7 +50,7 @@
   <script type="module">
     const errBox = document.getElementById('err');
     window.addEventListener('error', e => { errBox.textContent = `Ошибка: ${e.message} (строка ${e.lineno}, файл ${e.filename})`; });
-    import('./game.js').catch(e => { errBox.textContent = 'Ошибка: ' + (e.stack || e.message); });
+Promise.all(['tackleData.js','fish.js','body.js','sonar.js','audio.js','world.js','ui.js','game.js'].map(f => import('./' + f).catch(e => { throw new Error(f + ' -> ' + e.message); }))).catch(e => { errBox.textContent = e.message; });
     document.getElementById('startVrBtn').onclick = () => {
       const vrBtn = document.getElementById('VRButton') || document.querySelector('button:not(#startVrBtn)');
       if (vrBtn) vrBtn.click();
