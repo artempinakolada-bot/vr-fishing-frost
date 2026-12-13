@@ -95,7 +95,6 @@ tentRoof.position.y = 2.1; tentRoof.rotation.y = Math.PI / 4;
 tentGroup.add(tentBody, tentRoof);
 tentGroup.visible = false;
 scene.add(tentGroup);
-
 const tackleBox = new THREE.Group();
 const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.26), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
 boxMesh.position.y = 0.17;
@@ -108,41 +107,22 @@ scene.add(tackleBox);
 
 const rod = new THREE.Group();
 const corkMat = new THREE.MeshStandardMaterial({ color: 0xc88d55, roughness: 0.85 });
-const spinGroup = new THREE.Group();
-const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.18, 12), corkMat);
-handle.rotation.x = Math.PI / 2;
+const spinGroup = createIceRodMesh('vibe');
 const reelPivot = new THREE.Group();
 reelPivot.position.set(0, -0.036, -0.02);
-const reelBody = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 16), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.7 }));
-reelBody.rotation.z = Math.PI / 2;
-const reelArm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.048, 0.01), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
-reelArm.position.set(0.016, 0, 0);
-reelPivot.add(reelBody, reelArm);
+spinGroup.add(reelPivot);
 
-const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0065, 0.52, 10), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-blank.rotation.x = Math.PI / 2; blank.position.set(0, 0.004, -0.34);
-spinGroup.add(handle, reelPivot, blank);
-
-const mormGroup = new THREE.Group();
-const balalaika = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.022, 18), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
-balalaika.rotation.z = Math.PI / 2;
-const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.004, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-whip.rotation.x = Math.PI / 2; whip.position.set(0, 0.01, -0.14);
-const kivok = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.002, 0.09), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
-kivok.position.set(0, 0.01, -0.30);
-mormGroup.add(balalaika, whip, kivok);
+const mormGroup = createIceRodMesh('balalaika');
+const kivok = mormGroup.userData.nodMesh || new THREE.Object3D();
 mormGroup.visible = false;
 
 const rodTip = new THREE.Object3D();
-rodTip.position.set(0, 0, -0.60);
+rodTip.position.set(0, 0, -0.56);
 rod.add(spinGroup, mormGroup, rodTip);
 rod.position.set(0.42, 0.42, -0.48);
 scene.add(rod);
 
-const lureMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.016, 0.022, 0.072),
-  new THREE.MeshStandardMaterial({ color: 0x22c55e, metalness: 0.5, roughness: 0.25 })
-);
+const lureMesh = createVibeMesh(0x38bdf8, 0xf97316);
 const lurePos = new THREE.Vector3(0, 0.015, -0.65);
 const lureVel = new THREE.Vector3();
 lureMesh.position.copy(lurePos);
@@ -154,25 +134,31 @@ const fishingLine = new THREE.Line(
 );
 scene.add(fishingLine);
 
-const auger = new THREE.Group();
-const augerMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.4, roughness: 0.4 });
-const augerShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.65, 10), augerMat);
-augerShaft.position.y = -0.35;
-const crank1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.018), augerMat);
-crank1.position.set(0.07, 0.14, 0);
-const crank2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.018), augerMat);
-crank2.position.set(-0.07, 0.34, 0);
-const spiral = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.45, 12, 1, true), augerMat);
-spiral.position.y = -0.45;
-auger.add(augerShaft, crank1, crank2, spiral);
-auger.position.set(0.75, 0.68, -0.75);
-createPhysicsItem(auger, { halfHeight: 0.68, mass: 3.2 });
+const auger = createIceAugerMesh();
+auger.position.set(0.75, 0.02, -0.75);
+createPhysicsItem(auger, { halfHeight: 0.02, mass: 3.2 });
 scene.add(auger);
 
 const scoop = new THREE.Group();
 const scoopHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.55, 8), corkMat);
 const scoopCup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 0.04, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7 }));
 scoopCup.position.y = -0.28;
+scoop.add(scoopHandle, scoopCup);
+scoop.position.set(-0.48, 0.28, -0.52);
+createPhysicsItem(scoop, { halfHeight: 0.28, mass: 0.4 });
+scene.add(scoop);
+
+const sonarObj = createDetailedSonar(scene);
+sonarObj.group.position.set(-0.28, 0.03, -0.55);
+
+const tipUps = [];
+function spawnTipUp(x, z) {
+  if (tipUps.length >= 5) return;
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+  const spool = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 14), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+  spool.rotation.z = Math.PI / 2; spool.position.set(0, 0.07, 0);
+
 scoop.add(scoopHandle, scoopCup);
 scoop.position.set(-0.48, 0.28, -0.52);
 createPhysicsItem(scoop, { halfHeight: 0.28, mass: 0.4 });
@@ -790,4 +776,41 @@ function handleMenuSelect(sel) {
       state.warmth = Math.min(100, state.warmth + sel.item.warmth);
     }
   }
+}
+export function createPlayerBody(scene, renderer, camera) {
+    return new PlayerBody(scene, renderer, camera);
+}
+export function createDetailedSonar(scene) {
+    const s = new SonarDevice(scene);
+    s.group = s.mesh;
+    scene.add(s.mesh);
+    return s;
+}
+
+export function createPhysicsItem(mesh, opts = {}) {
+    mesh.userData.physics = {
+        halfHeight: opts.halfHeight || 0.1,
+        mass: opts.mass || 1.0,
+        vel: new THREE.Vector3()
+    };
+    return mesh;
+}
+
+export function stepItemPhysics(mesh, dt) {
+    const p = mesh.userData.physics;
+    if (!p) return;
+    if (mesh.position.y > p.halfHeight) {
+        p.vel.y -= 9.8 * dt;
+        mesh.position.addScaledVector(p.vel, dt);
+        if (mesh.position.y <= p.halfHeight) {
+            mesh.position.y = p.halfHeight;
+            p.vel.set(0, 0, 0);
+        }
+    }
+}
+export function getDepthAt(locIdx, x = 0, z = 0) {
+    const loc = LOCATIONS.at(locIdx) || LOCATIONS.at(0);
+    const distFromShore = Math.max(2, z + loc.bankDist);
+    const ratio = Math.min(1, distFromShore / (loc.bankDist * 1.4));
+    return Math.max(1.2, loc.maxDepth * ratio);
 }
