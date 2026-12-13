@@ -242,24 +242,105 @@ export function createDetailedSonar(scene) {
         ctx.fillStyle = '#1f2937'; ctx.font = 'bold 15px sans-serif';
         ctx.fillText('ДАТЧИК НЕ В ВОДЕ', 26, 130);
       } else {
-4);
-}
-if (fishApproaching || biteActive || fishOn) {
-ctx.fillStyle = '#ef4444'; ctx.fillRect(164, 175, 38, 12);
-}
-}
-}
-ctx.strokeStyle = '#1e3a5f'; ctx.strokeRect(212, 42, 36, 178);
-if (sensorInWater) {
-ctx.fillStyle = '#ef4444'; ctx.fillRect(214, toY(curDepth), 32, 220 - toY(curDepth));
-if (lureInWater) { ctx.fillStyle = '#facc15'; ctx.fillRect(216, toY(effectiveDepth), 28, 4); }
-}
-}
-ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 224, 256, 32);
-ctx.fillStyle = '#4ade80'; ctx.font = 'bold 12px sans-serif';
-ctx.fillText(${locName} • Садок: ${sackWeight.toFixed(1)}/${boxCapKg}кг, 8, 244);
-screenTex.needsUpdate = true;
-}
-createPhysicsItem(group, { halfHeight: 0.022, mass: 0.45 });
-return { group, sensor, update };
-}
+        history.forEach((h, idx) => {
+          if (h.depth === null) return;
+          const x = 8 + idx * 2.9;
+          const by = toY(h.depth);
+          ctx.fillStyle = '#1f2937'; ctx.fillRect(x, by, 3, 220 - by);
+          if (h.lure !== null) { ctx.fillStyle = '#000'; ctx.fillRect(x, toY(h.lure), 3, 3); }
+          if (h.fishY !== null) { ctx.fillStyle = '#000'; ctx.fillRect(x, toY(h.fishY) - 2, 3, 6 * h.fishSize); }
+        });
+      }
+
+      ctx.strokeStyle = '#374151'; ctx.strokeRect(202, 42, 46, 178);
+      if (sensorInWater) {
+        const curBy = toY(curDepth);
+        ctx.fillStyle = '#000'; ctx.fillRect(204, curBy, 42, 220 - curBy);
+        if (lureInWater) ctx.fillRect(206, toY(effectiveDepth), 38, 4);
+        if (fishApproaching || biteActive || fishOn) ctx.fillRect(206, toY(effectiveDepth + 0.2), 38, 9);
+      }
+    } else if (isGarmin) {
+      ctx.fillStyle = '#040d1a'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#1e3a5f'; ctx.lineWidth = 1;
+      for (let r = 45; r <= 180; r += 45) {
+        ctx.beginPath(); ctx.arc(32, 46, r, 0, Math.PI * 0.48); ctx.stroke();
+      }
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 14px monospace';
+      ctx.fillText(`GARMIN LiveScope • ${sensorInWater ? curDepth.toFixed(1) + 'м' : 'НЕТ ЛУНКИ'}`, 10, 22);
+
+      if (sensorInWater) {
+        ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(32, toY(curDepth));
+        ctx.lineTo(130, toY(curDepth * 0.94) + Math.sin(t) * 2);
+        ctx.lineTo(225, toY(curDepth * 0.88));
+        ctx.stroke();
+
+        if (lureInWater) {
+          const lx = 68 + Math.sin(t * 2.5) * 6;
+          const ly = toY(effectiveDepth);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(lx, ly, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        if (fishApproaching || biteActive || fishOn) {
+          const distOff = fishOn ? 6 : (biteActive ? 14 : 42 + Math.sin(t * 2) * 18);
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.ellipse(68 + distOff, toY(effectiveDepth) + 6, 18, 6, -0.1, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    } else {
+      const isMax = modelName === 'Практик 8 MAX';
+      ctx.fillStyle = '#061529'; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 22px monospace';
+      ctx.fillText(sensorInWater ? `${curDepth.toFixed(1)}м` : '--- м', 10, 28);
+      ctx.fillStyle = '#facc15'; ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(modelName, 92, 24);
+
+      if (!sensorInWater) {
+        ctx.fillStyle = '#f87171'; ctx.font = 'bold 15px sans-serif';
+        ctx.fillText('ОПУСТИ ДАТЧИК В ЛУНКУ', 20, 130);
+      } else {
+        const histWidth = isMax ? 148 : 204;
+        const stepX = histWidth / history.length;
+        history.forEach((h, idx) => {
+          if (h.depth === null) return;
+          const x = 6 + idx * stepX;
+          const by = toY(h.depth);
+          ctx.fillStyle = '#ef4444'; ctx.fillRect(x, by, stepX + 0.5, 6);
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(x, by + 6, stepX + 0.5, 220 - by - 6);
+          if (h.lure !== null) { ctx.fillStyle = '#facc15'; ctx.fillRect(x, toY(h.lure), stepX + 0.5, 3); }
+          if (h.fishY !== null) {
+            ctx.fillStyle = h.fishSize > 0.7 ? '#ef4444' : '#22c55e';
+            ctx.fillRect(x, toY(h.fishY) - 2, stepX + 0.5, 7 * h.fishSize);
+          }
+        });
+
+        if (isMax) {
+          ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(160, 42, 46, 178);
+          ctx.fillStyle = '#ef4444'; ctx.fillRect(162, 198, 42, 20);
+          if (lureInWater && curDepth - effectiveDepth < 2.0) {
+            const zy = 200 - ((curDepth - effectiveDepth) / 2.0) * 150;
+            ctx.fillStyle = '#facc15'; ctx.fillRect(164, zy, 38, 4);
+          }
+          if (fishApproaching || biteActive || fishOn) {
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(164, 175, 38, 12);
+          }
+        }
+      }
+
+      ctx.strokeStyle = '#1e3a5f'; ctx.strokeRect(212, 42, 36, 178);
+      if (sensorInWater) {
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(214, toY(curDepth), 32, 220 - toY(curDepth));
+        if (lureInWater) { ctx.fillStyle = '#facc15'; ctx.fillRect(216, toY(effectiveDepth), 28, 4); }
+      }
+    }
+
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 224, 256, 32);
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(`${locName} • Садок: ${sackWeight.toFixed(1)}/${boxCapKg}кг`, 8, 244);
+    screenTex.needsUpdate = true;
+  }
+
+  createPhysicsItem(group, { halfHeight: 0.022, mass: 0.45 });
+  return { group, sensor, update };
+            }
