@@ -69,7 +69,7 @@ export function createIceRodMesh(type = 'vibe') {
 
         const spoolRim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.003, 10, 28), evaMat);
         spoolRim.rotation.y = Math.PI / 2;
-        spoolRim.position.x = 0.011;
+        spoolRim.position.x = -0.011;
         rod.add(spoolRim);
 
         const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.028, 16), metalMat);
@@ -135,11 +135,16 @@ export function createIceRodMesh(type = 'vibe') {
         lineCore.rotation.z = Math.PI / 2;
         spoolGroup.add(lineCore);
 
-        const crankKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.016, 10), evaMat);
+        const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.036, 0.008), metalMat);
+        crankArm.position.set(-0.012, 0.01, 0);
+        spoolGroup.add(crankArm);
+
+        const crankKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.018, 12), evaMat);
         crankKnob.rotation.z = Math.PI / 2;
-        crankKnob.position.set(0.015, 0.02, 0);
+        crankKnob.position.set(-0.02, 0.024, 0);
         spoolGroup.add(crankKnob);
         rod.add(spoolGroup);
+        rod.userData = { spoolGroup };
 
         const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0048, 0.52, 16), blankMat);
         blank.rotation.x = -Math.PI / 2;
