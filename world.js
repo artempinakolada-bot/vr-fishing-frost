@@ -432,12 +432,11 @@ snags.push({ x: kx, z: kz, radius: 1.15 * size, sticksOut, size });
 let gameMinutes = 8 * 60 + 15;
 let weatherIdx = 0;
 let weatherTimer = 0;
-const timeStr = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 gameMinutes = (gameMinutes + dt * 24) % (24 * 60);
 const hh = Math.floor(gameMinutes / 60);
 const mm = Math.floor(gameMinutes % 60);
 const timeStr = ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')};
-weatherTimer += dt;
+const timeStr = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 if (weatherTimer > 240) {
 weatherTimer = 0;
 weatherIdx = (weatherIdx + 1) % WEATHERS.length;
