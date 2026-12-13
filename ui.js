@@ -22,7 +22,7 @@ export function createPromptSprite(scene) {
 
   let lastText = '';
   function show(worldPos, btnHint, actionText) {
-    const key = `${btnHint}|${actionText}`;
+    const key = btnHint + '|' + actionText;
     sprite.visible = true;
     sprite.position.set(worldPos.x, worldPos.y + 0.32, worldPos.z);
     if (lastText === key) return;
@@ -36,7 +36,7 @@ export function createPromptSprite(scene) {
     ctx.fillStyle = '#facc15';
     ctx.font = 'bold 22px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`[${btnHint}]`, 28, 56);
+    ctx.fillText('[' + btnHint + ']', 28, 56);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '22px sans-serif';
@@ -96,37 +96,36 @@ export function createVRMenuSystem(scene) {
     if (mode === 'box') {
       if (tab === 0) {
         return [
-          { label: `Удилище: ${state.rodType === 'spin' ? 'Зимний спиннинг (Виб/Раттлин)' : 'Балалайка с кивком (Мормышка)'}`, action: 'toggleRod' },
-          { label: `Приманка: ${state.currentLure.name}`, action: 'nextLure' },
-          { label: `Леска / Шнур: ${state.currentLine.name} (износ ${Math.round(state.lineWear)}%)`, action: 'nextLine' },
-          { label: `Поводок: ${state.currentLeader ? state.currentLeader.name : 'Без поводка (риск среза!)'}`, action: 'nextLeader' },
-          { label: `Тройник на вибе: ${state.currentTreble.name}`, action: 'nextTreble' },
-          { label: `Насадка на мормышке: ${state.currentBait ? `${state.currentBait.name} (${state.baitCounts[state.currentBait.id] || 0} шт)` : 'Безмотылка'}`, action: 'nextBait' }
+          { label: 'Удилище: ' + (state.rodType === 'spin' ? 'Зимний спиннинг (Виб/Раттлин)' : 'Балалайка с кивком (Мормышка)'), action: 'toggleRod' },
+          { label: 'Приманка: ' + state.currentLure.name, action: 'nextLure' },
+          { label: 'Леска / Шнур: ' + state.currentLine.name + ' (износ ' + Math.round(state.lineWear) + '%)', action: 'nextLine' },
+          { label: 'Поводок: ' + (state.currentLeader ? state.currentLeader.name : 'Без поводка (риск среза!)'), action: 'nextLeader' },
+          { label: 'Тройник на вибе: ' + state.currentTreble.name, action: 'nextTreble' },
+          { label: 'Насадка: ' + (state.currentBait ? state.currentBait.name + ' (' + (state.baitCounts[state.currentBait.id] || 0) + ' шт)' : 'Безмотылка'), action: 'nextBait' }
         ];
       }
       if (tab === 1) {
         return [
-          { label: `Эхолот: ${state.currentSonar.name} ${state.hasEchovisor ? '[Эховизор куплен]' : ''}`, action: 'nextSonar' },
-          { label: `Режим Практик 8/MAX: ${state.sonarMode === 'echovisor' ? 'ЭХОВИЗОР (боковой)' : 'ПРО + ФЛЕШЕР'}`, action: 'toggleSonarMode' },
-          { label: `Прикормка: ${state.currentGroundbait.name} (${state.gbPortions[state.currentGroundbait.id] || 0} порц.)`, action: 'nextGb' },
-          { label: `Поставить / убрать палатку (${state.ownedTent ? state.ownedTent.name : 'Не куплена'})`, action: 'toggleTent' },
-          { label: `Взять зимний отцеп (спасение при зацепе: ${state.hasRetriever ? 'Есть' : 'Нет'})`, action: 'useRetriever' }
+          { label: 'Эхолот: ' + state.currentSonar.name + (state.hasEchovisor ? ' [Эховизор куплен]' : ''), action: 'nextSonar' },
+          { label: 'Режим Практик 8/MAX: ' + (state.sonarMode === 'echovisor' ? 'ЭХОВИЗОР (боковой)' : 'ПРО + ФЛЕШЕР'), action: 'toggleSonarMode' },
+          { label: 'Прикормка: ' + state.currentGroundbait.name + ' (' + (state.gbPortions[state.currentGroundbait.id] || 0) + ' порц.)', action: 'nextGb' },
+          { label: 'Поставить / убрать палатку (' + (state.ownedTent ? state.ownedTent.name : 'Не куплена') + ')', action: 'toggleTent' },
+          { label: 'Взять зимний отцеп (спасение при зацепе: ' + (state.hasRetriever ? 'Есть' : 'Нет') + ')', action: 'useRetriever' }
         ];
       }
       const fishRows = state.sack.map((f, i) => ({
-        label: `${i + 1}. ${f.name} — ${f.weight.toFixed(3)} кг ${f.trophy === 'rare' ? '[РЕДКИЙ ТРОФЕЙ]' : (f.trophy === 'trophy' ? '[ТРОФЕЙ]' : '')}`,
+        label: (i + 1) + '. ' + f.name + ' — ' + f.weight.toFixed(3) + ' кг ' + (f.trophy === 'rare' ? '[РЕДКИЙ ТРОФЕЙ]' : (f.trophy === 'trophy' ? '[ТРОФЕЙ]' : '')),
         action: 'noop'
       }));
       return fishRows.length ? fishRows : [{ label: 'Садок пуст. Поймайте рыбу и снимите с крючка!', action: 'noop' }];
-    }
-
-    if (mode === 'tackle') {
-      if (tab === 0) return VIBS.slice(0, 18).map(v => ({ label: `${v.name} (${v.weight}г)`, price: v.price, item: v, cat: 'lure' }));
-      if (tab === 1) return MORMYSHKI.slice(0, 18).map(m => ({ label: `${m.name} (${m.weight}г)`, price: m.price, item: m, cat: 'lure' }));
+                                                                                 }
+        if (mode === 'tackle') {
+      if (tab === 0) return VIBS.slice(0, 18).map(v => ({ label: v.name + ' (' + v.weight + 'г)', price: v.price, item: v, cat: 'lure' }));
+      if (tab === 1) return MORMYSHKI.slice(0, 18).map(m => ({ label: m.name + ' (' + m.weight + 'г)', price: m.price, item: m, cat: 'lure' }));
       if (tab === 2) return [...MONO_LINES, ...BRAID_LINES, ...LEADERS, ...TREBLES].map(l => ({ label: l.name, price: l.price, item: l, cat: 'tackle' }));
-      if (tab === 3) return [...BAITS, ...PRO_GROUNDBAITS].map(b => ({ label: `${b.name}${b.quality ? ` [Кач. ${b.quality}/3]` : ''}`, price: b.price, item: b, cat: 'bait' }));
+      if (tab === 3) return [...BAITS, ...PRO_GROUNDBAITS].map(b => ({ label: b.name + (b.quality ? ' [Кач. ' + b.quality + '/3]' : ''), price: b.price, item: b, cat: 'bait' }));
       return [
-        ...EQUIPMENT.sonars.map(s => ({ label: `Эхолот ${s.name}`, price: s.price, item: s, cat: 'sonar' })),
+        ...EQUIPMENT.sonars.map(s => ({ label: 'Эхолот ' + s.name, price: s.price, item: s, cat: 'sonar' })),
         { label: 'Датчик «Эховизор» (отдельно для Практик 8/MAX)', price: 8900, item: { id: 'echovisor_sensor' }, cat: 'upgrade' },
         { label: 'Набор «Практик 8 PRO MAX + Эховизор»', price: 34900, item: { id: 'practik_pro_bundle' }, cat: 'bundle' },
         { label: 'Чехол-Унибокс + держатель датчика на лунку', price: 1350, item: { id: 'unibox_kit' }, cat: 'upgrade' },
@@ -140,14 +139,14 @@ export function createVRMenuSystem(scene) {
     if (mode === 'cafe') {
       if (tab === 0) {
         return CAFE_MENU.map(m => ({
-          label: `${m.name} (+${m.hunger} Гол, +${m.energy} Энр, +${m.warmth} Теп)`,
+          label: m.name + ' (+' + m.hunger + ' Гол, +' + m.energy + ' Энр, +' + m.warmth + ' Теп)',
           price: m.price,
           item: m,
           cat: 'food'
         }));
       }
       return cafeOrders.map((o, idx) => ({
-        label: `Заказ: ${o.species} от ${o.minKg.toFixed(2)}кг (${o.progress}/${o.count} шт) — Награда ${o.reward} ₽`,
+        label: 'Заказ: ' + o.species + ' от ' + o.minKg.toFixed(2) + 'кг (' + o.progress + '/' + o.count + ' шт) — Награда ' + o.reward + ' ₽',
         action: 'deliverOrder',
         orderIdx: idx
       }));
@@ -156,8 +155,8 @@ export function createVRMenuSystem(scene) {
     if (mode === 'market') {
       const total = Math.round(state.sack.reduce((s, f) => s + f.price, 0) * state.currentBox.priceBonus);
       return [
-        { label: `Продать весь улов из садка (${state.sack.length} шт) за +${total} ₽`, action: 'sellAll' },
-        { label: `Живцов в кане: ${state.liveBaitCount} шт (используются для жерлиц)`, action: 'noop' }
+        { label: 'Продать весь улов из садка (' + state.sack.length + ' шт) за +' + total + ' ₽', action: 'sellAll' },
+        { label: 'Живцов в кане: ' + state.liveBaitCount + ' шт (используются для жерлиц)', action: 'noop' }
       ];
     }
     return [];
@@ -172,7 +171,7 @@ export function createVRMenuSystem(scene) {
       market: 'РЫБНЫЙ РЫНОК — ПРИЁМ УЛОВА'
     };
     const tabsByMode = {
-      box: ['Оснастка РР4', 'Эхолот / Прикормка', `Садок (${state.sack.length})`],
+      box: ['Оснастка РР4', 'Эхолот / Прикормка', 'Садок (' + state.sack.length + ')'],
       tackle: ['Вибы / Раттлины', 'Мормышки', 'Лески / Поводки', 'Наживки / Прикорм', 'Эхолоты / Палатки'],
       cafe: ['Меню кафе', 'Доска заказов РР4'],
       market: ['Продажа улова']
@@ -193,7 +192,7 @@ export function createVRMenuSystem(scene) {
 
     ctx.fillStyle = '#4ade80';
     ctx.textAlign = 'right';
-    ctx.fillText(`${state.money} ₽`, 745, 38);
+    ctx.fillText(state.money + ' ₽', 745, 38);
 
     const tabs = tabsByMode[mode] || [];
     ctx.textAlign = 'center';
@@ -228,32 +227,35 @@ export function createVRMenuSystem(scene) {
       if (row.price !== undefined) {
         ctx.fillStyle = state.money >= row.price ? '#facc15' : '#f87171';
         ctx.textAlign = 'right';
-ctx.fillText(${row.price} ₽, 736, y + 24);
-ctx.textAlign = 'left';
-}
-}
-ctx.fillStyle = '#0f172a';
-ctx.fillRect(6, 464, 756, 42);
-ctx.fillStyle = '#94a3b8';
-ctx.font = '15px sans-serif';
-ctx.textAlign = 'center';
-ctx.fillText('[Стик Вверх/Вниз] Выбор   •   [Стик Влево/Вправо] Вкладка   •   [Курок] Купить / Выбрать   •   [B / Y] Закрыть', 384, 490);
-tex.needsUpdate = true;
-}
-return {
-group,
-isOpen: () => group.visible,
-getMode: () => mode,
-open,
-close,
-moveCursor: (dir) => { cursor = Math.max(0, cursor + dir); },
-switchTab: (dir, tabCount) => { tab = (tab + dir + tabCount) % tabCount; cursor = 0; },
-getSelectedItem: (state) => {
-const list = getCurrentList(state);
-if (cursor >= list.length) cursor = Math.max(0, list.length - 1);
-return list[cursor] || null;
-},
-cafeOrders,
-render
-};
+        ctx.fillText(row.price + ' ₽', 736, y + 24);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(6, 464, 756, 42);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('[Стик Вверх/Вниз] Выбор   •   [Стик Влево/Вправо] Вкладка   •   [Курок] Купить / Выбрать   •   [B / Y] Закрыть', 384, 490);
+
+    tex.needsUpdate = true;
+  }
+
+  return {
+    group,
+    isOpen: () => group.visible,
+    getMode: () => mode,
+    open,
+    close,
+    moveCursor: (dir) => { cursor = Math.max(0, cursor + dir); },
+    switchTab: (dir, tabCount) => { tab = (tab + dir + tabCount) % tabCount; cursor = 0; },
+    getSelectedItem: (state) => {
+      const list = getCurrentList(state);
+      if (cursor >= list.length) cursor = Math.max(0, list.length - 1);
+      return list[cursor] || null;
+    },
+    cafeOrders,
+    render
+  };
 }
