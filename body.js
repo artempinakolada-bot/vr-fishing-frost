@@ -231,42 +231,6 @@ export function createPlayerBody(scene, playerRig, camera, controllers) {
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 16px monospace';
-      ctx.fillText(`${timeStr}  ${weatherName}`, 10, 20);
-
-      const bars = [
-        { label: 'ГОЛ', val: stats.hunger, color: '#f59e0b', y: 32 },
-        { label: 'ЭНР', val: stats.energy, color: '#22c55e', y: 54 },
-        { label: 'ТЕП', val: stats.warmth, color: '#38bdf8', y: 76 }
-      ];
-      bars.forEach(b => {
-        ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(b.label, 10, b.y + 12);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(46, b.y, 120, 13);
-        ctx.fillStyle = b.color; ctx.fillRect(46, b.y, Math.max(2, (b.val / 100) * 120), 13);
-      });
-
-      ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(`ФР:${dragLevel}`, 176, 44);
-      ctx.fillStyle = '#1e293b'; ctx.fillRect(176, 54, 70, 35);
-      const loadColor = tension > 0.8 ? '#ef4444' : (tension > 0.55 ? '#facc15' : '#4ade80');
-      ctx.fillStyle = loadColor;
-      ctx.fillRect(176, 54, Math.min(70, tension * 70), 35);
-
-      ctx.fillStyle = '#64748b'; ctx.font = '12px sans-serif';
-      ctx.fillText(`Баланс: ${stats.money} ₽`, 10, 114);
-      leftArm.wristScreenTex.needsUpdate = true;
-    }
-  }
-
-  return { update, bodyRoot };
-}
-    if (leftArm.wristCtx && leftArm.wristScreenTex) {
-      const ctx = leftArm.wristCtx;
-      ctx.fillStyle = '#090f1a';
-      ctx.fillRect(0, 0, 256, 128);
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 16px monospace';
       ctx.fillText(timeStr + '  ' + weatherName, 10, 20);
 
       const bars = [
