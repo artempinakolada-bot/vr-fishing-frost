@@ -259,3 +259,182 @@ export function createVRMenuSystem(scene) {
     render
   };
 }
+// ==================== 4. СМАРТФОН РЫБОЛОВА (ПОГОДА, БИОМЕТРИЯ, КАРТА ГЛУБИН И БУДИЛЬНИК) ====================
+    openSmartphone() {
+        this.openModal('Смартфон рыболова');
+        const phone = this.game.phone;
+        const forecast = phone.getWeatherForecast();
+        const bio = phone.getBiometricsReport(this.game.survival.state);
+
+        const makeTab = (label, fn, active = false) => {
+            const b = document.createElement('button');
+            b.className = `cat-btn ${active ? 'active' : ''}`;
+            b.textContent = label;
+            b.onclick = () => {
+                this.sidebar.querySelectorAll('.cat-btn').forEach(x => x.classList.remove('active'));
+                b.classList.add('active');
+                fn();
+            };
+            this.sidebar.appendChild(b);
+        };
+
+        const renderWeatherAndBio = () => {
+            this.content.innerHTML = `
+                <div class="item-card">
+                    <h4>Погода и Барометр</h4>
+                    <div class="item-specs">
+                        Сейчас: <b>${forecast.currentName}</b><br>
+                        Температура: <b>${forecast.temp}</b><br>
+                        Давление: <b>${forecast.pressure}</b><br>
+                        Ветер: <b>${forecast.wind}</b>
+                    </div>
+                </div>
+                <div class="item-card">
+                    <h4>Состояние организма</h4>
+                    <div class="item-specs">
+                        Тепло тела: <b>${bio.warmth}</b><br>
+                        Силы (Выносливость): <b>${bio.stamina}</b><br>
+                        Сытость: <b>${bio.hunger}</b><br>
+                        Усталость: <b>${bio.fatigue}</b><br>
+                        Перчатки: <b>${bio.glovesStatus}</b>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderAlarm = () => {
+            this.content.innerHTML = `
+                <div class="item-card" style="grid-column:1/-1;">
+                    <h4>Будильник и сон на раскладушке в палатке-кубе</h4>
+                    <div class="item-specs">
+                        Установите час пробуждения (если в палатке установлена раскладушка и затоплена печь).
+                        Во время сна возможны ночные поклевки леща на оставленную удочку и сработки флажков жерлиц!
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+                        <button class="btn-action" data-h="4">Спать до 04:00 (Утро / Рассвет)</button>
+                        <button class="btn-action" data-h="8">Спать до 08:00 (Зарыбление / Окунь)</button>
+                        <button class="btn-action" data-h="20">Спать до 20:00 (Ночной Налим / Лещ)</button>
+                    </div>
+                </div>
+            `;
+            this.content.querySelectorAll('button').forEach(btn => {
+                btn.onclick = () => {
+                    const h = Number(btn.dataset.h);
+                    if (this.game.survival.sleepUntilAlarm(h, this.game.player.position, this.game.fishing)) {
+                        this.closeModal();
+                    }
+                };
+            });
+        };
+
+        const renderBathymetryMap = () => {
+            const hasMap = this.game.inventory.some(i => i.itemId === 'depth_map_item') ||
+                this.game.getEquippedItem('equippedSonar')?.hasGPS;
+            if (!hasMap) {
+                this.content.innerHTML = `<div class="item-card" style="grid-column:1/-1;"><h4>Карта глубин недоступна</h4><div class="item-specs">Купите «Батиметрическую карту глубин» в магазине или эхолот «Практик 8 МАКС».</div></div>`;
+                return;
+            }
+            this.content.innerHTML = `
+                <div class="item-card" style="grid-column:1/-1;">
+                    <h4>Батиметрическая карта глубин (${LOCATIONS_DATA[this.game.world.currentLocId].name})</h4>
+                    <canvas id="bathy-canvas" width="460" height="280" style="width:100%; border-radius:6px; border:1px solid #355068;"></canvas>
+                    <div class="item-specs" style="margin-top:8px;">
+                        <span style="color:#ef5350;">■ Мель (0.8–1.8 м)</span> &nbsp;
+                        <span style="color:#ffee58;">■ Свал/Бровка (2–3.5 м)</span> &nbsp;
+                        <span style="color:#42a5f5;">■ Плес (4–5.5 м)</span> &nbsp;
+                        <span style="color:#1565c0;">■ Русловая яма (6–18 м)</span> &nbsp;
+                        <span style="color:#00e676;">● Вы</span>
+                    </div>
+                </div>
+            `;
+            const c = document.getElementById('bathy-canvas');
+            const ctx = c.getContext('2d');
+            const p = this.game.player.position;
+            const span = 220;
+            for (let py = 0; py < c.height; py += 4) {
+                for (let px = 0; px < c.width; px += 4) {
+                    const wx = p.x + ((px / c.width) - 0.5) * span * 2;
+                    const wz = p.z + ((py / c.height) - 0.5) * span * 2;
+                    const h = this.game.world.getTerrainHeight(wx, wz);
+                    if (h > 0.02) {
+                        ctx.fillStyle = '#3b4d3b';
+                    } else {
+                        const d = this.game.world.getDepthAt(wx, wz);
+                        ctx.fillStyle = d < 1.9 ? '#e53935' : (d < 3.6 ? '#fdd835' : (d < 5.8 ? '#29b6f6' : '#0d47a1'));
+                    }
+                    ctx.fillRect(px, py, 4, 4);
+                }
+            }
+            ctx.fillStyle = '#00e676';
+            ctx.beginPath();
+            ctx.arc(c.width / 2, c.height / 2, 5, 0, Math.PI * 2);
+            ctx.fill();
+        };
+
+        makeTab('Погода и Биометрия', renderWeatherAndBio, true);
+        makeTab('Батиметрия (Глубины)', renderBathymetryMap, false);
+        makeTab('Будильник (Сон)', renderAlarm, false);
+        renderWeatherAndBio();
+    }
+
+    // ==================== 5. РЫБОЛОВНЫЙ ЯЩИК, ВЕРСТАК ТРОФЕЕВ И СПРАВОЧНИК РУКАМИ ====================
+    openTackleBox() {
+        this.openModal('Рыболовный ящик, Снасти и Экипировка');
+
+        const renderItems = () => {
+            this.content.innerHTML = '';
+            for (const entry of this.game.inventory) {
+                const item = entry.customData || ITEMS_CATALOG.find(i => i.id === entry.itemId);
+                if (!item || entry.count <= 0) continue;
+
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `
+                    <div>
+                        <h4>${item.name} (x${entry.count})</h4>
+                        <div class="item-specs">${item.desc || ''}</div>
+                    </div>
+                    <div class="item-footer">
+                        <span class="item-price">${item.category}</span>
+                        <button class="btn-action">Выбрать / Использовать</button>
+                    </div>
+                `;
+                card.querySelector('button').onclick = () => {
+                    this.game.useOrEquipItem(item, entry);
+                    renderItems();
+                };
+                this.content.appendChild(card);
+            }
+        };
+
+        renderItems();
+    }
+
+    openGuideManual() {
+        this.openModal('Справочник рыбака — Обучение действиям руками (ПК и VR)');
+        const guides = [
+            {
+                title: '1. Бурение, очистка и замерзание лунок',
+                text: 'Нажмите [B] (или прокрутите ледобур руками в VR) для бурения лунки. На морозе открытая лунка постепенно покрывается коркой льда — очищайте её черпаком [C]. Чтобы бур стоял на льду и не примерзал ножами, вкрутите его на пол-оборота.'
+            },
+            {
+                title: '2. Сброс приманки и проводка рукой',
+                text: 'Нажмите [F] (курок сброса на катушке DAYO Ice Tiger) — шпуля расцепится, и приманка сама сползет ко дну с автостопом (повторное нажатие остановит вполводы). Двигайте мышью/рукой вверх-вниз для игры мормышкой или потяжки виба.'
+            },
+            {
+                title: '3. Установка и взвод 5 видов жерлиц',
+                text: 'Пробурите лунку, выберите жерлицу в ящике (Белорусскую, Щуковку, Дисковую, Спорт или самодельную Вицу из ветки ивы), насадите живца из 5-л бутылки/канны и согните пружину флажка за край катушки.'
+            },
+            {
+                title: '4. Крафт виц, готовка на печи и трофеи',
+                text: 'С охотничьим ножом подойдите к ивняку на берегу или острове Тошни, чтобы вырезать вицу. Пойманную рыбу можно убрать в канну/садок, оставить мерзнуть на льду или разделать на филе (с сохранением головы для сушки на медальон из сруба).'
+            }
+        ];
+        for (const g of guides) {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            card.innerHTML = `<h4>${g.title}</h4><div class="item-specs">${g.text}</div>`;
+            this.content.appendChild(card);
+        }
+    }
+}
