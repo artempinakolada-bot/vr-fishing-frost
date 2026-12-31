@@ -1,382 +1,635 @@
+// models.js — Скульптурные 3D-модели уровня РР4: рыбы, приманки, 5 жерлиц, «Буран», палатки и руки
 import * as THREE from 'three';
 
-function createCorkTexture() {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#c69359';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 3200; i++) {
-        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(92, 54, 18, 0.35)' : 'rgba(235, 198, 148, 0.3)';
-        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 6, 1 + Math.random() * 3);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-}
-
-function createVibeScaleTexture(baseHex, bellyHex) {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#0f172a');
-    grad.addColorStop(0.45, '#' + baseHex.toString(16).padStart(6, '0'));
-    grad.addColorStop(0.85, '#' + bellyHex.toString(16).padStart(6, '0'));
-    grad.addColorStop(1, '#ffffff');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.lineWidth = 1.5;
-    for (let y = 20; y < 220; y += 14) {
-        for (let x = 0; x < 512; x += 18) {
-            ctx.beginPath();
-            ctx.arc(x + (y % 28 === 0 ? 9 : 0), y, 8, -Math.PI * 0.4, Math.PI * 0.4);
-            ctx.stroke();
-        }
+export class ModelFactory {
+    constructor(textureGen) {
+        this.texGen = textureGen;
     }
 
-    ctx.strokeStyle = 'rgba(220, 38, 38, 0.75)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(110, 128, 42, -0.7, 0.7);
-    ctx.stroke();
+    // ==================== 1. АНАТОМИЧЕСКИЕ 3D-МОДЕЛИ РЫБ (УРОВЕНЬ РР4) ====================
+    createFishModel(species, weightKg, bottomType = 'sand_gravel') {
+        const specs = this._getSpeciesMorphology(species);
+        const weightRatio = Math.min(1.0, weightKg / specs.trophyWeight);
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 8;
-    return tex;
-}
+        const length = specs.minLen + (specs.maxLen - specs.minLen) * Math.pow(weightRatio, 0.42);
+        const heightScale = specs.baseHeight * (1 + weightRatio * specs.humpFactor);
+        const widthScale = specs.baseWidth * (1 + weightRatio * 0.35);
 
-export function createIceRodMesh(type = 'vibe') {
-    const rod = new THREE.Group();
-    const corkTex = createCorkTexture();
+        const tex = this.texGen.createFishTexture(species, weightRatio);
+        let tint = 0xffffff;
+        if (bottomType === 'snags' || bottomType === 'silt_pit') tint = 0xd8d2c5;
+        if (bottomType === 'sand_gravel') tint = 0xfffdf7;
 
-    const corkMat = new THREE.MeshStandardMaterial({ map: corkTex, bumpMap: corkTex, bumpScale: 0.002, roughness: 0.82 });
-    const evaMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.75 });
-    const blankMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.25, metalness: 0.55 });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.9 });
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+            map: tex,
+            color: tint,
+            roughness: 0.22,
+            metalness: 0.08,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.15
+        });
 
-    if (type === 'balalaika') {
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.1 });
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.031, 0.022, 32), bodyMat);
-        body.rotation.z = Math.PI / 2;
-        rod.add(body);
+        const fishRoot = new THREE.Group();
+        const segments = 7;
+        const spinePivots = [];
+        const segLen = length / segments;
 
-        const spoolRim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.003, 10, 28), evaMat);
-        spoolRim.rotation.y = Math.PI / 2;
-        spoolRim.position.x = -0.011;
-        rod.add(spoolRim);
+        for (let i = 0; i < segments; i++) {
+            const t0 = i / segments;
+            const t1 = (i + 1) / segments;
+            const tMid = (t0 + t1) * 0.5;
 
-        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.028, 16), metalMat);
-        nut.rotation.z = Math.PI / 2;
-        rod.add(nut);
+            const r0 = this._fishProfileRadius(species, t0);
+            const r1 = this._fishProfileRadius(species, t1);
 
-        const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0028, 0.25, 12), blankMat);
-        whip.rotation.x = -Math.PI / 2;
-        whip.position.set(0, 0.006, -0.14);
-        rod.add(whip);
-
-        const nod = new THREE.Mesh(
-            new THREE.BoxGeometry(0.0022, 0.0005, 0.075),
-            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.4 })
-        );
-        nod.position.set(0, 0.006, -0.295);
-        rod.add(nod);
-
-        const tipBead = new THREE.Mesh(
-            new THREE.SphereGeometry(0.0034, 12, 12),
-            new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.3 })
-        );
-        tipBead.position.set(0, 0.006, -0.332);
-        rod.add(tipBead);
-        rod.userData = { nodMesh: nod, tipMesh: tipBead };
-    } else {
-        const handlePts = new Array(
-            new THREE.Vector2(0.008, -0.08),
-            new THREE.Vector2(0.016, -0.075),
-            new THREE.Vector2(0.014, -0.03),
-            new THREE.Vector2(0.0155, 0.02),
-            new THREE.Vector2(0.013, 0.075),
-            new THREE.Vector2(0.007, 0.08)
-        );
-        const handleGeo = new THREE.LatheGeometry(handlePts, 24);
-        handleGeo.rotateX(Math.PI / 2);
-        rod.add(new THREE.Mesh(handleGeo, corkMat));
-
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.048, 20), evaMat);
-        seat.rotation.x = Math.PI / 2;
-        seat.position.z = -0.018;
-        rod.add(seat);
-
-        const lockRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.012, 20), metalMat);
-        lockRing.rotation.x = Math.PI / 2;
-        lockRing.position.z = -0.042;
-        rod.add(lockRing);
-
-        const reelFoot = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.028, 0.022), metalMat);
-        reelFoot.position.set(0, -0.024, -0.018);
-        rod.add(reelFoot);
-
-        const spoolGroup = new THREE.Group();
-        spoolGroup.position.set(0, -0.042, -0.018);
-        const outerFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.018, 28), metalMat);
-        outerFlange.rotation.z = Math.PI / 2;
-        spoolGroup.add(outerFlange);
-
-        const lineCore = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.026, 0.026, 0.014, 24),
-            new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 })
-        );
-        lineCore.rotation.z = Math.PI / 2;
-        spoolGroup.add(lineCore);
-
-        const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.036, 0.008), metalMat);
-        crankArm.position.set(-0.012, 0.01, 0);
-        spoolGroup.add(crankArm);
-
-        const crankKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.018, 12), evaMat);
-        crankKnob.rotation.z = Math.PI / 2;
-        crankKnob.position.set(-0.02, 0.024, 0);
-        spoolGroup.add(crankKnob);
-        rod.add(spoolGroup);
-        rod.userData = { spoolGroup };
-
-        const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0048, 0.52, 16), blankMat);
-        blank.rotation.x = -Math.PI / 2;
-        blank.position.set(0, 0, -0.34);
-        rod.add(blank);
-
-        for (let i = 1; i <= 4; i++) {
-            const rz = -0.16 - i * 0.11;
-            const rad = 0.0055 - i * 0.0008;
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.0008, 10, 18), metalMat);
-            ring.position.set(0, -0.0065, rz);
-            rod.add(ring);
-
-            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.006, 0.004), metalMat);
-            leg.position.set(0, -0.003, rz);
-            rod.add(leg);
-        }
-    }
-
-    return rod;
-}
-export function createVibeMesh(colorHex = 0x0284c7, bellyHex = 0xf97316) {
-    const vibe = new THREE.Group();
-    const scaleTex = createVibeScaleTexture(colorHex, bellyHex);
-
-    const bodyPts = new Array(
-        new THREE.Vector2(0.001, -0.046),
-        new THREE.Vector2(0.011, -0.032),
-        new THREE.Vector2(0.0165, -0.012),
-        new THREE.Vector2(0.015, 0.012),
-        new THREE.Vector2(0.0085, 0.032),
-        new THREE.Vector2(0.002, 0.046)
-    );
-    const bodyGeo = new THREE.LatheGeometry(bodyPts, 24);
-    bodyGeo.rotateX(Math.PI / 2);
-    bodyGeo.scale(0.46, 1.0, 1.0);
-
-    const bodyMat = new THREE.MeshPhysicalMaterial({
-        map: scaleTex,
-        roughness: 0.16,
-        metalness: 0.65,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.12
-    });
-    vibe.add(new THREE.Mesh(bodyGeo, bodyMat));
-
-    const finMat = new THREE.MeshPhysicalMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.78,
-        roughness: 0.3
-    });
-    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.0065, 0.017, 4), finMat);
-    dorsalFin.rotation.x = -0.5;
-    dorsalFin.scale.set(0.25, 1, 1);
-    dorsalFin.position.set(0, 0.015, 0.008);
-    vibe.add(dorsalFin);
-
-    const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.022, 4), finMat);
-    tailFin.rotation.x = Math.PI / 2;
-    tailFin.scale.set(0.2, 1, 1);
-    tailFin.position.set(0, 0.001, 0.048);
-    vibe.add(tailFin);
-
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.15 });
-    const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.0032, 0.0007, 8, 16), metalMat);
-    topLoop.rotation.y = Math.PI / 2;
-    topLoop.position.set(0, 0.0165, -0.008);
-    vibe.add(topLoop);
-
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.1, metalness: 0.2 });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
-    new Array(-1, 1).forEach((side) => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 12, 12), eyeMat);
-        eye.position.set(side * 0.0056, 0.0035, -0.031);
-        vibe.add(eye);
-
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0019, 10, 10), pupilMat);
-        pupil.position.set(side * 0.0076, 0.0035, -0.031);
-        vibe.add(pupil);
-    });
-
-    new Array(-0.006, 0.044).forEach((hz, idx) => {
-        const hookGroup = new THREE.Group();
-        hookGroup.position.set(0, idx === 0 ? -0.0155 : -0.002, hz);
-        for (let k = 0; k < 3; k++) {
-            const prong = new THREE.Mesh(
-                new THREE.TorusGeometry(0.0048, 0.0006, 8, 14, Math.PI * 1.15),
-                metalMat
+            const segGeo = new THREE.CylinderGeometry(
+                Math.max(0.004, r1 * heightScale),
+                Math.max(0.004, r0 * heightScale),
+                segLen * 1.15,
+                16,
+                1,
+                false
             );
-            prong.rotation.y = (k * Math.PI * 2) / 3;
-            prong.rotation.z = Math.PI;
-            hookGroup.add(prong);
+            segGeo.rotateX(Math.PI / 2);
+            segGeo.scale(widthScale / heightScale, 1, 1);
+
+            if (species === 'perch' || species === 'bream' || species === 'silver_bream') {
+                const humpOffset = Math.sin(tMid * Math.PI) * heightScale * 0.22 * weightRatio;
+                segGeo.translate(0, humpOffset, 0);
+            }
+
+            const segMesh = new THREE.Mesh(segGeo, bodyMat);
+            segMesh.castShadow = true;
+            segMesh.receiveShadow = true;
+
+            const pivot = new THREE.Group();
+            if (i === 0) {
+                pivot.position.set(0, 0, length * 0.42);
+            } else {
+                pivot.position.set(0, 0, -segLen);
+                spinePivots[i - 1].add(pivot);
+            }
+            segMesh.position.set(0, 0, -segLen * 0.5);
+            pivot.add(segMesh);
+            spinePivots.push(pivot);
+
+            if (i === 0) this._attachFishHeadDetails(pivot, species, heightScale, widthScale, segLen);
+            if (i === 1 || i === 2) this._attachDorsalAndPectoralFins(pivot, species, heightScale, widthScale, segLen, i);
+            if (species === 'burbot' && i >= 2 && i <= 5) this._attachBurbotRibbonFin(pivot, heightScale, segLen);
+            if (i === segments - 1) this._attachTailFin(pivot, species, heightScale, segLen);
         }
-        vibe.add(hookGroup);
-    });
 
-    return vibe;
-}
+        fishRoot.add(spinePivots[0]);
+        fishRoot.userData = {
+            species,
+            weightKg,
+            length,
+            spinePivots,
+            bodyMat,
+            freezeProgress: 0,
+            phase: Math.random() * Math.PI * 2
+        };
 
-export function createBalancerMesh(colorHex = 0x22c55e) {
-    const bal = new THREE.Group();
-    const scaleTex = createVibeScaleTexture(colorHex, 0xfef08a);
+        return fishRoot;
+    }
 
-    const bodyPts = new Array(
-        new THREE.Vector2(0.001, -0.036),
-        new THREE.Vector2(0.01, -0.02),
-        new THREE.Vector2(0.013, 0.0),
-        new THREE.Vector2(0.008, 0.022),
-        new THREE.Vector2(0.003, 0.034)
-    );
-    const bodyGeo = new THREE.LatheGeometry(bodyPts, 20);
-    bodyGeo.rotateX(Math.PI / 2);
-    bodyGeo.scale(0.55, 0.9, 1.0);
+    _getSpeciesMorphology(species) {
+        const table = {
+            perch:         { minLen: 0.14, maxLen: 0.48, baseHeight: 0.042, baseWidth: 0.026, humpFactor: 0.45, trophyWeight: 1.5, finColor: 0xd84315 },
+            roach:         { minLen: 0.13, maxLen: 0.38, baseHeight: 0.036, baseWidth: 0.020, humpFactor: 0.25, trophyWeight: 0.8, finColor: 0xff6d00 },
+            bream:         { minLen: 0.22, maxLen: 0.65, baseHeight: 0.075, baseWidth: 0.024, humpFactor: 0.55, trophyWeight: 4.0, finColor: 0x455a64 },
+            silver_bream:  { minLen: 0.15, maxLen: 0.36, baseHeight: 0.052, baseWidth: 0.018, humpFactor: 0.35, trophyWeight: 0.9, finColor: 0x78909c },
+            ruffe:         { minLen: 0.09, maxLen: 0.19, baseHeight: 0.024, baseWidth: 0.016, humpFactor: 0.20, trophyWeight: 0.18, finColor: 0x8d6e63 },
+            pike:          { minLen: 0.35, maxLen: 1.15, baseHeight: 0.058, baseWidth: 0.045, humpFactor: 0.15, trophyWeight: 10.0, finColor: 0xbf360c },
+            zander:        { minLen: 0.32, maxLen: 0.92, baseHeight: 0.055, baseWidth: 0.042, humpFactor: 0.20, trophyWeight: 7.0, finColor: 0x546e7a },
+            bersh:         { minLen: 0.22, maxLen: 0.48, baseHeight: 0.038, baseWidth: 0.028, humpFactor: 0.20, trophyWeight: 1.4, finColor: 0x607d8b },
+            burbot:        { minLen: 0.34, maxLen: 0.95, baseHeight: 0.046, baseWidth: 0.048, humpFactor: 0.12, trophyWeight: 6.0, finColor: 0x4e342e },
+            chub:          { minLen: 0.20, maxLen: 0.52, baseHeight: 0.044, baseWidth: 0.034, humpFactor: 0.18, trophyWeight: 2.2, finColor: 0xe64a19 },
+            rainbow_trout: { minLen: 0.34, maxLen: 0.68, baseHeight: 0.058, baseWidth: 0.036, humpFactor: 0.25, trophyWeight: 3.5, finColor: 0xec407a },
+            amber_trout:   { minLen: 0.34, maxLen: 0.65, baseHeight: 0.058, baseWidth: 0.036, humpFactor: 0.25, trophyWeight: 3.2, finColor: 0xffb300 },
+            whitefish:     { minLen: 0.24, maxLen: 0.52, baseHeight: 0.042, baseWidth: 0.026, humpFactor: 0.22, trophyWeight: 2.0, finColor: 0x90a4ae },
+            peled:         { minLen: 0.22, maxLen: 0.46, baseHeight: 0.045, baseWidth: 0.025, humpFactor: 0.25, trophyWeight: 1.6, finColor: 0x78909c }
+        };
+        return table[species] || table.perch;
+    }
+        _fishProfileRadius(species, t) {
+        if (species === 'pike' || species === 'zander' || species === 'burbot') {
+            if (t < 0.18) return 0.25 + (t / 0.18) * 0.72;
+            if (t < 0.65) return 0.97 - ((t - 0.18) / 0.47) * 0.25;
+            return Math.max(0.16, 0.72 * (1 - (t - 0.65) / 0.38));
+        }
+        if (t < 0.15) return 0.22 + (t / 0.15) * 0.78;
+        if (t < 0.50) return 1.0 + Math.sin(((t - 0.15) / 0.35) * Math.PI) * 0.15;
+        return Math.max(0.15, 1.0 * Math.pow(1 - (t - 0.50) / 0.52, 1.15));
+    }
 
-    bal.add(new THREE.Mesh(bodyGeo, new THREE.MeshPhysicalMaterial({ map: scaleTex, roughness: 0.2, metalness: 0.65, clearcoat: 0.9 })));
+    _attachFishHeadDetails(pivot, species, hScale, wScale, segLen) {
+        const irisColor = (species === 'roach' || species === 'perch') ? 0xff6f00 : (species === 'zander' ? 0xcfd8dc : 0xd4af37);
+        const eyeGeo = new THREE.SphereGeometry(hScale * 0.16, 10, 10);
+        const irisMat = new THREE.MeshStandardMaterial({ color: irisColor, roughness: 0.15, metalness: 0.3 });
+        const pupilGeo = new THREE.SphereGeometry(hScale * 0.09, 8, 8);
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
 
-    const tailMat = new THREE.MeshPhysicalMaterial({ color: 0xef4444, transparent: true, opacity: 0.72, roughness: 0.15 });
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 0.016), tailMat);
-    tail.position.set(0, 0.002, 0.036);
-    bal.add(tail);
+        for (const side of [-1, 1]) {
+            const eye = new THREE.Mesh(eyeGeo, irisMat);
+            eye.position.set(side * wScale * 0.72, hScale * 0.18, -segLen * 0.28);
+            const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+            pupil.position.set(side * wScale * 0.09, 0, 0);
+            eye.add(pupil);
+            pivot.add(eye);
+        }
 
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 });
-    const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.003, 0.0007, 8, 12), metalMat);
-    topLoop.rotation.y = Math.PI / 2;
-    topLoop.position.set(0, 0.0125, 0);
-    bal.add(topLoop);
-
-    const dropBead = new THREE.Mesh(new THREE.SphereGeometry(0.0038, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    dropBead.position.set(0, -0.016, 0);
-    bal.add(dropBead);
-
-    return bal;
-}
-
-export function createScoopMesh() {
-    const scoop = new THREE.Group();
-
-    const foamMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65, metalness: 0.05 });
-    const redMetalMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, metalness: 0.65, side: THREE.DoubleSide });
-    const holeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide });
-
-    const handlePts = new Array(
-        new THREE.Vector2(0.004, 0.0),
-        new THREE.Vector2(0.015, 0.012),
-        new THREE.Vector2(0.0155, 0.15),
-        new THREE.Vector2(0.0185, 0.175),
-        new THREE.Vector2(0.006, 0.185)
-    );
-    const handleGeo = new THREE.LatheGeometry(handlePts, 20);
-    scoop.add(new THREE.Mesh(handleGeo, foamMat));
-
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.21, 12), redMetalMat);
-    shaft.position.y = -0.105;
-    scoop.add(shaft);
-
-    const bowl = new THREE.Mesh(
-        new THREE.SphereGeometry(0.048, 24, 14, 0, Math.PI * 2, Math.PI * 0.68, Math.PI * 0.32),
-        redMetalMat
-    );
-    bowl.position.set(0, -0.21, 0);
-    bowl.rotation.x = 0.22;
-    scoop.add(bowl);
-
-    for (let ring = 0; ring < 2; ring++) {
-        const count = ring === 0 ? 6 : 10;
-        const rDist = ring === 0 ? 0.015 : 0.031;
-        for (let k = 0; k < count; k++) {
-            const ang = (k / count) * Math.PI * 2;
-            const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0032, 10), holeMat);
-            hole.rotation.x = -Math.PI / 2 + 0.22;
-            hole.position.set(Math.cos(ang) * rDist, -0.252 + ring * 0.004, Math.sin(ang) * rDist);
-            scoop.add(hole);
+        if (species === 'burbot') {
+            const barbel = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.002, 0.004, hScale * 0.45, 6),
+                new THREE.MeshStandardMaterial({ color: 0xc7bca8 })
+            );
+            barbel.position.set(0, -hScale * 0.45, -segLen * 0.15);
+            barbel.rotation.x = 0.25;
+            pivot.add(barbel);
         }
     }
 
-    scoop.userData.grabOffset = new THREE.Vector3(0, 0.09, 0);
-    return scoop;
-}
+    _attachDorsalAndPectoralFins(pivot, species, hScale, wScale, segLen, segIdx) {
+        const specs = this._getSpeciesMorphology(species);
+        const finMat = new THREE.MeshPhysicalMaterial({
+            color: specs.finColor,
+            transparent: true,
+            opacity: 0.78,
+            roughness: 0.35,
+            side: THREE.DoubleSide
+        });
 
-export function createIceAugerMesh() {
-    const auger = new THREE.Group();
+        if (segIdx === 1) {
+            const pecGeo = new THREE.ConeGeometry(hScale * 0.28, hScale * 0.75, 4);
+            pecGeo.scale(0.15, 1, 1);
+            for (const side of [-1, 1]) {
+                const fin = new THREE.Mesh(pecGeo, finMat);
+                fin.position.set(side * wScale * 0.9, -hScale * 0.35, -segLen * 0.4);
+                fin.rotation.set(-0.7, side * 0.4, side * 0.55);
+                pivot.add(fin);
+            }
+        }
 
-    const shaftMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.6 });
-    const spiralMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4, metalness: 0.55 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.12 });
+        if (segIdx === 2 && species !== 'burbot') {
+            const dorsalShape = new THREE.Shape();
+            dorsalShape.moveTo(0, 0);
+            dorsalShape.lineTo(-segLen * 1.4, 0);
+            dorsalShape.lineTo(-segLen * 1.1, hScale * 0.75);
+            dorsalShape.lineTo(-segLen * 0.2, hScale * 0.85);
+            dorsalShape.closePath();
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.35, 16), shaftMat);
-    shaft.position.y = 0.68;
-    auger.add(shaft);
-
-    const spiralPoints = new Array();
-    const turns = 4.5;
-    const steps = 72;
-    for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const angle = t * turns * Math.PI * 2;
-        const r = 0.062;
-        spiralPoints.push(new THREE.Vector3(Math.cos(angle) * r, 0.08 + t * 0.58, Math.sin(angle) * r));
+            const dorsalGeo = new THREE.ShapeGeometry(dorsalShape);
+            dorsalGeo.rotateY(Math.PI / 2);
+            const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+            dorsal.position.set(0, hScale * 0.85, 0);
+            pivot.add(dorsal);
+        }
     }
-    const spiralCurve = new THREE.CatmullRomCurve3(spiralPoints);
-    const spiralGeo = new THREE.TubeGeometry(spiralCurve, 72, 0.013, 10, false);
-    auger.add(new THREE.Mesh(spiralGeo, spiralMat));
 
-    new Array(-1, 1).forEach((side) => {
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.006, 0.028), bladeMat);
-        blade.position.set(side * 0.036, 0.015, side * 0.012);
-        blade.rotation.z = side * -0.22;
-        auger.add(blade);
-    });
+    _attachBurbotRibbonFin(pivot, hScale, segLen) {
+        const finMat = new THREE.MeshStandardMaterial({ color: 0x3e3222, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+        const topFin = new THREE.Mesh(new THREE.PlaneGeometry(segLen * 1.05, hScale * 0.38), finMat);
+        topFin.rotation.y = Math.PI / 2;
+        topFin.position.set(0, hScale * 0.82, -segLen * 0.5);
 
-    const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 14), gripMat);
-    lock.position.y = 0.82;
-    auger.add(lock);
+        const botFin = new THREE.Mesh(new THREE.PlaneGeometry(segLen * 1.05, hScale * 0.32), finMat);
+        botFin.rotation.y = Math.PI / 2;
+        botFin.position.set(0, -hScale * 0.78, -segLen * 0.5);
+        pivot.add(topFin, botFin);
+    }
 
-    const upperBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.024), shaftMat);
-    upperBar.position.set(0.11, 1.34, 0);
-    auger.add(upperBar);
+    _attachTailFin(pivot, species, hScale, segLen) {
+        const specs = this._getSpeciesMorphology(species);
+        const finMat = new THREE.MeshPhysicalMaterial({
+            color: specs.finColor,
+            transparent: true,
+            opacity: 0.82,
+            roughness: 0.35,
+            side: THREE.DoubleSide
+        });
 
-    const handleTop = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 16), gripMat);
-    handleTop.position.set(0.22, 1.42, 0);
-    auger.add(handleTop);
+        const tailShape = new THREE.Shape();
+        tailShape.moveTo(0, 0);
+        if (species === 'burbot') {
+            tailShape.quadraticCurveTo(-segLen * 1.1, hScale * 0.65, -segLen * 1.3, 0);
+            tailShape.quadraticCurveTo(-segLen * 1.1, -hScale * 0.65, 0, 0);
+        } else {
+            tailShape.lineTo(-segLen * 1.25, hScale * 0.95);
+            tailShape.lineTo(-segLen * 0.85, 0);
+            tailShape.lineTo(-segLen * 1.25, -hScale * 0.95);
+            tailShape.closePath();
+        }
 
-    const handleMid = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 16), gripMat);
-    handleMid.position.set(-0.12, 1.12, 0);
-    auger.add(handleMid);
+        const tailGeo = new THREE.ShapeGeometry(tailShape);
+        tailGeo.rotateY(Math.PI / 2);
+        const tailMesh = new THREE.Mesh(tailGeo, finMat);
+        tailMesh.position.set(0, 0, -segLen * 0.85);
+        pivot.add(tailMesh);
+    }
 
-    const midArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.024, 0.024), shaftMat);
-    midArm.position.set(-0.06, 1.12, 0);
-    auger.add(midArm);
+    // ==================== 2. СКУЛЬПТУРНЫЕ 3D-ПРИМАНКИ С ШАРНИРНЫМИ КРЮЧКАМИ ====================
+    createLureModel(item) {
+        const root = new THREE.Group();
+        const hookPivots = [];
 
-    auger.userData.grabOffset = new THREE.Vector3(0.22, 1.38, 0);
-    return auger;
+        if (item.category === 'mormyshka') {
+            this._buildMormyshkaGeometry(root, item);
+            root.userData = { item, hookPivots };
+            return root;
+        }
+
+        const len = (item.length || 70) / 1000;
+        const bodyMat = new THREE.MeshPhysicalMaterial({
+            color: item.color || 0x90caf9,
+            roughness: item.subType === 'vib' ? 0.25 : 0.18,
+            metalness: item.subType === 'spoon' ? 0.85 : 0.22,
+            clearcoat: 0.9
+        });
+
+        const bodyGeo = new THREE.SphereGeometry(len * 0.16, 18, 12);
+        bodyGeo.scale(0.55, 1.05, 3.1);
+        const pos = bodyGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const normZ = pos.getZ(i) / (len * 0.5);
+            if (normZ < 0) {
+                pos.setY(i, pos.getY(i) * (1 + normZ * 0.48));
+                pos.setX(i, pos.getX(i) * (1 + normZ * 0.45));
+            } else if (item.subType === 'vib') {
+                pos.setY(i, pos.getY(i) * (1 - normZ * 0.22));
+            }
+        }
+        bodyGeo.computeVertexNormals();
+
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.castShadow = true;
+        root.add(bodyMesh);
+
+        if (item.stripeColor) {
+            const backGeo = bodyGeo.clone();
+            backGeo.scale(1.02, 0.55, 0.98);
+            backGeo.translate(0, len * 0.065, 0);
+            root.add(new THREE.Mesh(backGeo, new THREE.MeshStandardMaterial({ color: item.stripeColor, roughness: 0.3 })));
+        }
+
+        const eyeGeo = new THREE.SphereGeometry(len * 0.032, 8, 8);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffeb3b });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        for (const side of [-1, 1]) {
+            const eye = new THREE.Mesh(eyeGeo, eyeMat);
+            eye.position.set(side * len * 0.075, len * 0.03, len * 0.32);
+            const pupil = new THREE.Mesh(new THREE.SphereGeometry(len * 0.018, 6, 6), pupilMat);
+            pupil.position.set(side * len * 0.02, 0, 0);
+            eye.add(pupil);
+            root.add(eye);
+        }
+
+        if (item.subType === 'balancer') {
+            const tailMat = new THREE.MeshPhysicalMaterial({ color: 0xff1744, transparent: true, opacity: 0.78, roughness: 0.15 });
+            const tailFin = new THREE.Mesh(new THREE.BoxGeometry(len * 0.28, len * 0.16, len * 0.22), tailMat);
+            tailFin.position.set(0, len * 0.02, -len * 0.48);
+            root.add(tailFin);
+
+            const hookMat = new THREE.MeshStandardMaterial({ color: 0x263238, metalness: 0.9, roughness: 0.2 });
+            const frontHook = new THREE.Mesh(new THREE.TorusGeometry(len * 0.07, 0.0008, 6, 12, Math.PI * 1.15), hookMat);
+            frontHook.rotation.y = Math.PI / 2;
+            frontHook.position.set(0, len * 0.05, len * 0.48);
+            const backHook = frontHook.clone();
+            backHook.position.set(0, len * 0.05, -len * 0.56);
+            root.add(frontHook, backHook);
+        }
+
+        const bellyHook = this._createArticulatedTrebleHook(len * 0.13);
+        bellyHook.position.set(0, -len * 0.14, len * 0.06);
+        root.add(bellyHook);
+        hookPivots.push(bellyHook);
+
+        if (item.subType === 'vib' || item.subType === 'burbot_knocker') {
+            const tailHook = this._createArticulatedTrebleHook(len * 0.13);
+            tailHook.position.set(0, -len * 0.04, -len * 0.46);
+            root.add(tailHook);
+            hookPivots.push(tailHook);
+        }
+
+        root.userData = { item, hookPivots };
+        return root;
+    }
+
+    _createArticulatedTrebleHook(size) {
+        const pivot = new THREE.Group();
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0x212121, metalness: 0.92, roughness: 0.18 });
+
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(size * 0.22, 0.0006, 6, 12), metalMat);
+        ring.position.y = -size * 0.15;
+        const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0006, size * 0.85, 6), metalMat);
+        shank.position.y = -size * 0.55;
+        pivot.add(ring, shank);
+
+        for (let i = 0; i < 3; i++) {
+            const branch = new THREE.Group();
+            branch.rotation.y = (i * Math.PI * 2) / 3;
+            const bend = new THREE.Mesh(new THREE.TorusGeometry(size * 0.35, 0.0006, 6, 10, Math.PI * 1.1), metalMat);
+            bend.position.set(size * 0.35, -size * 0.95, 0);
+            bend.rotation.z = Math.PI;
+            branch.add(bend);
+            pivot.add(branch);
+        }
+        return pivot;
+    }
+
+    // Детальная геометрия спортивных мормышек и безмотылок (капля, дробинка, чертик, гвоздешарик)
+    _buildMormyshkaGeometry(root, item) {
+        const d = (item.diameter || 2.5) / 1000;
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: item.color || 0x222222,
+            metalness: 0.88,
+            roughness: 0.22
+        });
+        const hookMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.92, roughness: 0.15 });
+
+        if (item.shape === 'devil') {
+            const body = new THREE.Mesh(new THREE.ConeGeometry(d * 0.55, d * 2.8, 12), bodyMat);
+            body.rotation.x = Math.PI;
+            root.add(body);
+
+            const treble = this._createArticulatedTrebleHook(d * 0.9);
+            treble.position.y = -d * 1.3;
+            root.add(treble);
+            return;
+        }
+
+        if (item.shape === 'nail') {
+            const nail = new THREE.Mesh(new THREE.CylinderGeometry(d * 0.35, d * 0.28, d * 2.6, 10), bodyMat);
+            nail.rotation.x = 0.35;
+            root.add(nail);
+
+            const bead = new THREE.Mesh(
+                new THREE.BoxGeometry(d * 0.85, d * 0.85, d * 0.85),
+                new THREE.MeshStandardMaterial({ color: item.beadColor || 0xffeb3b, metalness: 0.6, roughness: 0.2 })
+            );
+            bead.position.set(0, -d * 0.9, d * 0.6);
+            root.add(bead);
+        } else {
+            const drop = new THREE.Mesh(new THREE.SphereGeometry(d * 0.55, 14, 12), bodyMat);
+            drop.scale.set(0.85, 1.35, 0.95);
+            root.add(drop);
+        }
+
+        const hookCurve = new THREE.TorusGeometry(d * 0.55, 0.00035, 6, 12, Math.PI * 1.25);
+        const hook = new THREE.Mesh(hookCurve, hookMat);
+        hook.position.set(0, -d * 0.55, d * 0.55);
+        hook.rotation.y = Math.PI / 2;
+        root.add(hook);
+    }
+
+    // ==================== 3. ВСЕ 5 МОДЕЛЕЙ ЖЕРЛИЦ ====================
+    createTipUpModel(tipupType) {
+        const group = new THREE.Group();
+        const springMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.85, roughness: 0.25 });
+        const flagMat = new THREE.MeshStandardMaterial({ color: 0xff5722, roughness: 0.6, side: THREE.DoubleSide });
+
+        const springPivot = new THREE.Group();
+        const springWire = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.36, 0.002), springMat);
+        springWire.position.y = 0.18;
+        const flagCloth = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.065), flagMat);
+        flagCloth.position.set(0.045, 0.32, 0);
+        springPivot.add(springWire, flagCloth);
+
+        let spoolMesh = null;
+
+        if (tipupType === 'vitsa') {
+            // 1. Самодельная «Вица» из ивового прута с развилкой
+            const barkMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.92 });
+            const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.011, 0.55, 7), barkMat);
+            branch.position.set(0, 0.22, -0.14);
+            branch.rotation.x = 0.42;
+
+            const forkL = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.09, 6), barkMat);
+            forkL.position.set(-0.02, 0.47, -0.02);
+            forkL.rotation.z = 0.35;
+            const forkR = forkL.clone();
+            forkR.position.x = 0.02;
+            forkR.rotation.z = -0.35;
+
+            group.add(branch, forkL, forkR);
+            group.userData = { tipupType, springPivot: null, spoolMesh: null, isTriggered: false };
+            return group;
+        }
+
+        if (tipupType === 'belarus') {
+            // 2. «Белорусская» жерлица (черный диск, красная прямая стойка, синяя катушка сбоку)
+            const base = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.105, 0.11, 0.012, 24),
+                new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7 })
+            );
+            base.position.y = 0.006;
+
+            const post = new THREE.Mesh(
+                new THREE.BoxGeometry(0.022, 0.24, 0.022),
+                new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 })
+            );
+            post.position.set(0, 0.12, -0.04);
+
+            spoolMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.045, 0.018, 18),
+                new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.45 })
+            );
+            spoolMesh.rotation.z = Math.PI / 2;
+            spoolMesh.position.set(0.024, 0.18, -0.04);
+
+            springPivot.position.set(-0.015, 0.04, -0.04);
+            group.add(base, post, spoolMesh, springPivot);
+        } else if (tipupType === 'shchukovka') {
+            // 4. Безкатушечная «Щуковка» (бирюзовый диск, стойка, оранжевое овальное мотовило)
+            const base = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.115, 0.014, 24),
+                new THREE.MeshStandardMaterial({ color: 0x00acc1, roughness: 0.55 })
+            );
+            base.position.y = 0.007;
+
+            const post = new THREE.Mesh(
+                new THREE.BoxGeometry(0.026, 0.19, 0.016),
+                new THREE.MeshStandardMaterial({ color: 0x00838f, roughness: 0.55 })
+            );
+            post.position.set(0, 0.10, -0.05);
+
+            const winderGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.016, 16);
+            winderGeo.scale(1.9, 1, 1);
+            spoolMesh = new THREE.Mesh(winderGeo, new THREE.MeshStandardMaterial({ color: 0xff6d00, roughness: 0.45 }));
+            spoolMesh.rotation.x = Math.PI / 2;
+            spoolMesh.position.set(0, 0.19, -0.035);
+
+            springPivot.position.set(0, 0.02, -0.06);
+            group.add(base, post, spoolMesh, springPivot);
+        } else {
+            // 3 и 5. Классическая синяя дисковая и спортивная термо-жерлица
+            const diskColor = tipupType === 'sport_thermo' ? 0x263238 : 0x0277bd;
+            const base = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.115, 0.12, 0.015, 24),
+                new THREE.MeshStandardMaterial({ color: diskColor, roughness: 0.65 })
+            );
+            base.position.y = 0.008;
+
+            const arm = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.008, 0.01, 0.18, 8),
+                new THREE.MeshStandardMaterial({ color: 0x37474f, metalness: 0.7 })
+            );
+            arm.position.set(0, 0.08, -0.03);
+            arm.rotation.x = -0.35;
+
+            spoolMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.044, 0.044, 0.016, 18),
+                new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5 })
+            );
+            spoolMesh.rotation.z = Math.PI / 2;
+            spoolMesh.position.set(0.018, 0.15, -0.05);
+
+            springPivot.position.set(0, 0.015, -0.07);
+            group.add(base, arm, spoolMesh, springPivot);
+        }
+
+        springPivot.rotation.x = -1.15;
+        group.castShadow = true;
+        group.userData = { tipupType, springPivot, spoolMesh, isTriggered: false };
+        return group;
+    }
+
+
+    // ==================== 4. СНЕГОХОД «БУРАН» СБ-640 (ОДНА ЛЫЖА + ДВЕ ГУСЕНИЦЫ) ====================
+    createBuranSnowmobile() {
+        const buran = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd84315, roughness: 0.35, metalness: 0.15 });
+        const blackMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.85 });
+        const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xe1f5fe, transparent: true, opacity: 0.45, roughness: 0.1 });
+
+        for (const side of [-0.26, 0.26]) {
+            const track = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 2.05), blackMat);
+            track.position.set(side, 0.16, -0.35);
+            track.castShadow = true;
+            buran.add(track);
+        }
+
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 1.35), bodyMat);
+        hood.position.set(0, 0.52, 0.42);
+        hood.castShadow = true;
+
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.42, 0.04), glassMat);
+        windshield.position.set(0, 0.92, -0.05);
+        windshield.rotation.x = -0.38;
+
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.34, 1.15), blackMat);
+        seat.position.set(0, 0.56, -0.78);
+
+        const frontSki = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 1.15), blackMat);
+        frontSki.position.set(0, 0.05, 1.32);
+
+        const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.78, 8), blackMat);
+        handlebar.rotation.z = Math.PI / 2;
+        handlebar.position.set(0, 0.88, -0.12);
+
+        buran.add(hood, windshield, seat, frontSki, handlebar);
+        buran.userData = { frontSki, handlebar };
+        return buran;
+    }
+
+    // ==================== 5. ПАЛАТКА-КУБ, ПЕЧЬ-ПОШЕХОНКА, РАСКЛАДУШКА И ЛУНКА ====================
+    createTentCubeModel(hasStove = false, hasBed = false) {
+        const tent = new THREE.Group();
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xe3f2fd, roughness: 0.75, side: THREE.DoubleSide });
+        const blueTrimMat = new THREE.MeshStandardMaterial({ color: 0x0277bd, roughness: 0.7, side: THREE.DoubleSide });
+
+        const bottomSkirt = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.75, 2.2), blueTrimMat);
+        bottomSkirt.position.y = 0.38;
+        const upperWalls = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.25, 2.16), wallMat);
+        upperWalls.position.y = 1.38;
+        tent.add(bottomSkirt, upperWalls);
+
+        if (hasStove) {
+            const stove = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.36, 0.52),
+                new THREE.MeshStandardMaterial({ color: 0x263238, metalness: 0.85, roughness: 0.35 })
+            );
+            stove.position.set(-0.68, 0.32, -0.65);
+            const pipe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.04, 0.04, 1.9, 10),
+                new THREE.MeshStandardMaterial({ color: 0x90a4ae, metalness: 0.9, roughness: 0.25 })
+            );
+            pipe.position.set(-0.68, 1.35, -0.65);
+
+            const fireLight = new THREE.PointLight(0xff7043, 0, 5.5);
+            fireLight.position.set(-0.5, 0.5, -0.5);
+            tent.add(stove, pipe, fireLight);
+            tent.userData.fireLight = fireLight;
+        }
+
+        if (hasBed) {
+            const bed = new THREE.Mesh(
+                new THREE.BoxGeometry(0.72, 0.36, 1.85),
+                new THREE.MeshStandardMaterial({ color: 0x2e4a36, roughness: 0.85 })
+            );
+            bed.position.set(0.66, 0.22, -0.08);
+            tent.add(bed);
+        }
+
+        return tent;
+    }
+
+    createIceHoleModel(radius = 0.065) {
+        const hole = new THREE.Group();
+
+        const waterDisk = new THREE.Mesh(
+            new THREE.CircleGeometry(radius, 24),
+            new THREE.MeshStandardMaterial({ color: 0x07131c, roughness: 0.15, metalness: 0.3 })
+        );
+        waterDisk.rotation.x = -Math.PI / 2;
+        waterDisk.position.y = 0.004;
+
+        const slushRing = new THREE.Mesh(
+            new THREE.TorusGeometry(radius + 0.045, 0.032, 8, 24),
+            new THREE.MeshStandardMaterial({ color: 0xeaf4fc, roughness: 0.92 })
+        );
+        slushRing.rotation.x = Math.PI / 2;
+        slushRing.position.y = 0.015;
+
+        const freezeCrust = new THREE.Mesh(
+            new THREE.CircleGeometry(radius * 0.98, 24),
+            new THREE.MeshPhysicalMaterial({ color: 0xd0e8f8, transparent: true, opacity: 0.0, roughness: 0.25 })
+        );
+        freezeCrust.rotation.x = -Math.PI / 2;
+        freezeCrust.position.y = 0.006;
+
+        hole.add(waterDisk, slushRing, freezeCrust);
+        hole.userData = { freezeCrust, radius };
+        return hole;
+    }
+
+    createFirstPersonHand(isRight = true, suitColor = 0xe65100) {
+        const handGroup = new THREE.Group();
+        const sleeveMat = new THREE.MeshStandardMaterial({ color: suitColor, roughness: 0.78 });
+        const gloveMat = new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.88 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xebb894, roughness: 0.55 });
+
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.32, 12), sleeveMat);
+        sleeve.rotation.x = Math.PI / 2;
+        sleeve.position.set(0, 0, 0.18);
+
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.026, 0.085), gloveMat);
+        palm.position.set(0, 0, -0.01);
+
+        const fingers = [];
+        for (let f = 0; f < 4; f++) {
+            const fingerPivot = new THREE.Group();
+            fingerPivot.position.set((-0.026 + f * 0.017) * (isRight ? 1 : -1), 0, -0.052);
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0075, 0.042, 8), skinMat);
+            tip.rotation.x = Math.PI / 2;
+            tip.position.z = -0.02;
+            fingerPivot.add(tip);
+            palm.add(fingerPivot);
+            fingers.push(fingerPivot);
+        }
+
+        handGroup.add(sleeve, palm);
+        handGroup.userData = { sleeveMat, fingers, skinMat };
+        return handGroup;
+    }
 }
